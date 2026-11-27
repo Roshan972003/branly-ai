@@ -1,0 +1,116 @@
+import type { Brand, Region } from "@/lib/types";
+import { GoogleGenAI } from "@google/genai";
+import { IN_DOMAINS } from "@/lib/ingest";
+import { FAST_MODEL, withTimeout } from "./gemini";
+
+export interface Scrape {
+  scrapeMethod: NonNullable<import("@/lib/types").ArticleAnatomy["scrapeMethod"]>;
+  title: string;
+  markdown: string; // first 6,000 + last 2,000 chars
+  author: string | null;
+  authorEvidence: string | null;
+  links: { masthead: string[]; affiliate: string[]; contact: string[] };
+  region: Region;
+  brandMentioned: boolean;
+  competitorsMentioned: string[];
+}
+
+const head = 6000;
+const tail = 2000;
+const NAME = String.raw`[A-Z][\p{L}'’.-]+(?:\s+[A-Z][\p{L}'’.-]+){1,3}`;
+const BYLINE = new RegExp(String.raw`(?:^|\n)[\s*_#>-]*(?:By|BY|Written by|Author:?)\s+\[?(${NAME})`, "u");
+
+export const trim = (t: string) => (t.length > head + tail ? `${t.slice(0, head)}\n\n[…trimmed…]\n\n${t.slice(-tail)}` : t);
+const has = (text: string, term: string) => new RegExp(`\\b${term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(text);
+
+export async function jina(url: string, ms = 6_000): Promise<string> {
+  const headers: Record<string, string> = { "User-Agent": "BranlyAI-OutreachResearch/1.0", Accept: "text/plain" };
+  if (process.env.JINA_API_KEY) headers.Authorization = `Bearer ${process.env.JINA_API_KEY}`;
+  const res = await fetch(`https://r.jina.ai/${url}`, { headers, signal: AbortSignal.timeout(ms) });
+  if (!res.ok) throw new Error(`Page fetch failed (${res.status})`);
+  return res.text();
+}
+
+const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+
+/** Tier 2: plain fetch, HTML flattened to markdown-ish text (links kept as [text](url)). */
+async function directFetch(url: string): Promise<string> {
+  const res = await fetch(url, { headers: { "User-Agent": CHROME, Accept: "text/html" }, signal: AbortSignal.timeout(4_000) });
+  if (!res.ok) throw new Error(`Direct fetch failed (${res.status})`);
+  const html = await res.text();
+  const title = html.match(/<title[^>]*>([^<]*)/i)?.[1]?.trim() ?? "";
+  const text = html
+    .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, "")
+    .replace(/<a\s[^>]*href="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_, h, t) => {
+      try { return `[${t.replace(/<[^>]+>/g, "").trim()}](${new URL(h, url).href})`; } catch { return t; }
+    })
+    .replace(/<\/(p|div|h\d|li|tr)>|<br\s*\/?>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
+    .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n");
+  return `Title: ${title}\n\n${text}`;
+}
+
+/** Tier 3: ask Google Search what the page says (works for blocked or paywalled URLs). */
+async function searchIndexFallback(url: string): Promise<string> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("Page blocked and GEMINI_API_KEY is not set for the search fallback");
+  const res = await withTimeout(
+    new GoogleGenAI({ apiKey: key }).models.generateContent({
+      model: FAST_MODEL,
+      config: { tools: [{ googleSearch: {} }], temperature: 0 },
+      contents: `Using Google Search, find the published page at this exact URL: ${url}
+Return ONLY JSON: {"headline": string, "summary": string (3-5 sentences on what the article covers), "brandsListed": string[] (brands/products it lists), "cues": string (affiliate disclosure, tested/reviewed, sponsored, expert quotes, if any)}. Use null for a field you cannot find. Never guess.`,
+    }),
+    10_000,
+    "Search fallback",
+  );
+  const raw = res.text?.match(/\{[\s\S]*\}/)?.[0];
+  const j = raw ? (JSON.parse(raw) as { headline?: string; summary?: string; brandsListed?: string[]; cues?: string }) : null;
+  if (!j?.headline) throw new Error("Page could not be fetched or found in the search index");
+  return `Title: ${j.headline}\n\n${j.summary ?? ""}\n\nBrands listed: ${(j.brandsListed ?? []).join(", ")}\nCues: ${j.cues ?? ""}`;
+}
+
+async function fetchArticle(url: string): Promise<{ full: string; scrapeMethod: Scrape["scrapeMethod"] }> {
+  try {
+    const full = await jina(url);
+    if (full.trim().length >= 300) return { full, scrapeMethod: "Jina" };
+  } catch { /* timeout / 403: try the next tier */ }
+  try {
+    const full = await directFetch(url);
+    if (full.trim().length >= 300) return { full, scrapeMethod: "Direct Fetch" };
+  } catch { /* blocked: use the search index */ }
+  return { full: await searchIndexFallback(url), scrapeMethod: "Search Index Fallback" };
+}
+
+export async function scrapePage(url: string, brand: Brand): Promise<Scrape> {
+  const { full, scrapeMethod } = await fetchArticle(url);
+
+  const title = full.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? "";
+  const by = full.slice(0, 4000).match(BYLINE);
+  const links = { masthead: new Set<string>(), affiliate: new Set<string>(), contact: new Set<string>() };
+  for (const [, text, href] of full.matchAll(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)) {
+    const s = `${text} ${href}`.toLowerCase();
+    if (/masthead|editorial|contributors|our-team|about/.test(s)) links.masthead.add(href);
+    else if (/affiliate|partnership|advertis|brand-studio|media-kit/.test(s)) links.affiliate.add(href);
+    else if (/contact|feedback/.test(s)) links.contact.add(href);
+  }
+
+  const domain = new URL(url).hostname.replace(/^www\./, "");
+  const region: Region =
+    domain.endsWith(".in") || IN_DOMAINS.some((d) => domain.endsWith(d)) || (full.match(/₹|\bIndia\b/g)?.length ?? 0) >= 3
+      ? "IN"
+      : "GLOBAL";
+
+  return {
+    scrapeMethod,
+    title,
+    markdown: trim(full),
+    author: by?.[1] ?? null,
+    authorEvidence: by ? by[0].trim().slice(0, 160) : null,
+    links: { masthead: [...links.masthead].slice(0, 5), affiliate: [...links.affiliate].slice(0, 5), contact: [...links.contact].slice(0, 3) },
+    region,
+    brandMentioned: has(full, brand.name.split(" ")[0]),
+    competitorsMentioned: brand.competitors.filter((c) => has(full, c)),
+  };
+}

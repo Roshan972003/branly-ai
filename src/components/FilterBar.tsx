@@ -1,0 +1,63 @@
+"use client";
+
+import { Search } from "lucide-react";
+import { STATUSES } from "@/lib/types";
+import { Segmented, inputCls } from "./ui";
+
+export interface Filters {
+  q: string;
+  region: "all" | "IN" | "GLOBAL";
+  route: "all" | "Editorial" | "Affiliate / Commercial" | "Review Unit";
+  status: "all" | (typeof STATUSES)[number];
+}
+
+export function FilterBar({ filters, onChange, total, shown }: { filters: Filters; onChange: (f: Filters) => void; total: number; shown: number }) {
+  const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...filters, [k]: v });
+  return (
+    <div className="mb-3 mt-5 flex flex-wrap items-center gap-2">
+      <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+        <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink2" />
+        <input
+          value={filters.q}
+          onChange={(e) => set("q", e.target.value)}
+          placeholder="Search publication, author, competitor"
+          aria-label="Search"
+          className={`${inputCls} pl-8`}
+        />
+      </div>
+      <Segmented
+        value={filters.region}
+        onChange={(v) => set("region", v)}
+        options={[
+          { value: "all", label: "All" },
+          { value: "IN", label: "India (IN)" },
+          { value: "GLOBAL", label: "International" },
+        ]}
+      />
+      <Segmented
+        value={filters.route}
+        onChange={(v) => set("route", v)}
+        options={[
+          { value: "all", label: "All routes" },
+          { value: "Editorial", label: "Editorial" },
+          { value: "Affiliate / Commercial", label: "Affiliate / Commercial" },
+          { value: "Review Unit", label: "Review" },
+        ]}
+      />
+      <select
+        aria-label="Status filter"
+        value={filters.status}
+        onChange={(e) => set("status", e.target.value as Filters["status"])}
+        className={`${inputCls} w-auto`}
+      >
+        <option value="all">All statuses</option>
+        {STATUSES.map((s) => (
+          <option key={s}>{s}</option>
+        ))}
+      </select>
+      <span className="ml-auto text-xs tabular-nums text-ink2">
+        {shown} of {total}
+      </span>
+    </div>
+  );
+}

@@ -1,0 +1,96 @@
+import { generateAsset } from "./copy";
+import { PERSONAS, type Brand, type Publication, type Region, type RouteType } from "./types";
+import { liSearch } from "@/db/seed";
+
+export const IN_DOMAINS = ["gqindia.com", "livemint.com", "mensxp.com", "hindustantimes.com", "healthshots.com", "timesofindia.indiatimes.com", "indianexpress.com", "ndtv.com", "thehindu.com"];
+const KNOWN_NAMES: Record<string, string> = {
+  "gqindia.com": "GQ India", "livemint.com": "Mint Lounge", "mensxp.com": "MensXP",
+  "hindustantimes.com": "Hindustan Times Lifestyle", "runnersworld.com": "Runner's World",
+  "gearpatrol.com": "Gear Patrol", "tomsguide.com": "Tom's Guide", "nytimes.com": "Wirecutter",
+};
+
+function diagnoseRoute(url: URL): RouteType {
+  const p = url.pathname.toLowerCase();
+  if (/review|tested|hands-on/.test(p)) return "Review Sample";
+  if (/deal|buying-guide|coupon/.test(p)) return "Affiliate Program";
+  if (/how-to|explainer|science|expert/.test(p)) return "Expert Quote / Data";
+  return "Editorial Update";
+}
+
+const humanize = (slug: string) =>
+  slug.replace(/\.[a-z0-9]+$/i, "").replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()).trim();
+
+/**
+ * Creates a publication stub from a cited URL. Nothing is invented: contacts are
+ * unresolved placeholders flagged "Needs Manual LinkedIn" and the anatomy is
+ * explicitly marked as awaiting analysis.
+ */
+export function publicationFromUrl(rawUrl: string, brand: Brand): Publication | null {
+  let url: URL;
+  try {
+    url = new URL(rawUrl.trim());
+    if (!/^https?:$/.test(url.protocol)) return null;
+  } catch {
+    return null;
+  }
+  const domain = url.hostname.replace(/^www\./, "");
+  const root = Object.keys(KNOWN_NAMES).find((d) => domain === d || domain.endsWith(`.${d}`)) ?? domain;
+  const name = KNOWN_NAMES[root] ?? domain.split(".")[0].replace(/^\w/, (c) => c.toUpperCase());
+  const region: Region = IN_DOMAINS.some((d) => domain.endsWith(d)) || domain.endsWith(".in") ? "IN" : "GLOBAL";
+  const slug = url.pathname.split("/").filter(Boolean).pop() ?? domain;
+  const id = `pub_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const routeType = diagnoseRoute(url);
+  const articleUrl = url.toString();
+  const note = "Not yet resolved. Check the article byline and masthead manually; no contact details were invented.";
+
+  const mk = (i: number, role: Publication["contacts"][number]["roleCategory"], label: string) => ({
+    id: `${id}_c${i}`,
+    publicationId: id,
+    fullName: `Unresolved: ${label}`,
+    roleCategory: role,
+    jobTitle: label,
+    email: null,
+    linkedinUrl: liSearch(label, name),
+    contactFormUrl: null,
+    verificationStatus: "Needs Manual LinkedIn" as const,
+    provenanceUrl: articleUrl,
+    provenanceSnippet: note,
+    confidenceScore: 10,
+  });
+
+  const pub: Publication = {
+    id,
+    brandId: brand.id,
+    domain,
+    name,
+    region,
+    articleTitle: humanize(slug),
+    articleUrl,
+    brandMentioned: false,
+    competitorsMentioned: [],
+    routeType,
+    listingCriteria: ["Awaiting article analysis"],
+    articleAnatomy: {
+      wordCountAvg: 80,
+      formatStyle: "Not yet analysed (assumed short prose blurb)",
+      keyFields: [],
+      affiliateNetwork: null,
+      evidenceSnippet: "Awaiting analysis. Route was diagnosed heuristically from the URL path only.",
+      sourceUrl: articleUrl,
+    },
+    outreachStatus: "Ready to Pitch",
+    createdAt: new Date().toISOString(),
+    contacts: [mk(1, "Author", "Article author"), mk(2, "Section Editor", "Section editor"), mk(3, "Affiliate / Partnerships", "Partnerships lead")],
+    assets: {},
+  };
+  for (const persona of PERSONAS) {
+    pub.assets[persona] = {
+      id: `${id}_${persona}`,
+      publicationId: id,
+      personaMode: persona,
+      ...generateAsset(brand, pub, persona, 0),
+      updatedAt: pub.createdAt,
+    };
+  }
+  return pub;
+}
