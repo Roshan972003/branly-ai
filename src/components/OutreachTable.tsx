@@ -24,10 +24,10 @@ function ContactLine({ c }: { c: Contact }) {
       ) : (
         <ShieldAlert className="size-3.5 shrink-0 text-amber-600" aria-label={c.verificationStatus} />
       )}
-      <span className={cn("max-w-[150px] truncate font-medium", unresolved && "text-ink2")} title={`${c.fullName}, ${c.jobTitle}`}>
+      <span className={cn("min-w-0 max-w-[150px] truncate font-medium", unresolved && "text-ink2")} title={`${c.fullName}, ${c.jobTitle}`}>
         {c.fullName.replace(/^Unresolved:\s*/i, "")}
       </span>
-      <span className="hidden text-ink2 xl:inline">· {c.roleCategory === "Affiliate / Partnerships" ? "Partnerships" : c.roleCategory}</span>
+      <span className="hidden shrink-0 whitespace-nowrap text-ink2 xl:inline">· {c.roleCategory === "Affiliate / Partnerships" ? "Partnerships" : c.roleCategory}</span>
       {c.linkedinUrl && (
         <a
           href={c.linkedinUrl}

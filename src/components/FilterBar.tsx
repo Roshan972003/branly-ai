@@ -14,8 +14,8 @@ export interface Filters {
 export function FilterBar({ filters, onChange, total, shown }: { filters: Filters; onChange: (f: Filters) => void; total: number; shown: number }) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...filters, [k]: v });
   return (
-    <div className="mb-3 mt-5 flex flex-wrap items-center gap-2">
-      <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
+    <div className="mb-3 mt-5 flex flex-wrap items-center gap-2 lg:flex-nowrap">
+      <div className="relative min-w-[180px] flex-1 sm:max-w-[240px]">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink2" />
         <input
           value={filters.q}
@@ -48,14 +48,14 @@ export function FilterBar({ filters, onChange, total, shown }: { filters: Filter
         aria-label="Status filter"
         value={filters.status}
         onChange={(e) => set("status", e.target.value as Filters["status"])}
-        className={`${inputCls} w-auto`}
+        className={`${inputCls} ml-auto w-auto shrink-0`}
       >
         <option value="all">All statuses</option>
         {STATUSES.map((s) => (
           <option key={s}>{s}</option>
         ))}
       </select>
-      <span className="ml-auto text-xs tabular-nums text-ink2">
+      <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-ink2">
         {shown} of {total}
       </span>
     </div>
