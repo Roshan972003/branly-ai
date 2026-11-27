@@ -2,11 +2,11 @@ import { generateAsset } from "./copy";
 import { PERSONAS, type Brand, type Publication, type Region, type RouteType } from "./types";
 import { liSearch } from "@/db/seed";
 
-export const IN_DOMAINS = ["gqindia.com", "livemint.com", "mensxp.com", "hindustantimes.com", "healthshots.com", "timesofindia.indiatimes.com", "indianexpress.com", "ndtv.com", "thehindu.com"];
+export const IN_DOMAINS = ["gqindia.com", "livemint.com", "mensxp.com", "hindustantimes.com", "healthshots.com", "timesofindia.indiatimes.com", "indianexpress.com", "ndtv.com", "thehindu.com", "gadgets360.com", "91mobiles.com", "vogue.in", "elle.in", "graziamagazine.in"];
 const KNOWN_NAMES: Record<string, string> = {
   "gqindia.com": "GQ India", "livemint.com": "Mint Lounge", "mensxp.com": "MensXP",
   "hindustantimes.com": "Hindustan Times Lifestyle", "runnersworld.com": "Runner's World",
-  "gearpatrol.com": "Gear Patrol", "tomsguide.com": "Tom's Guide", "nytimes.com": "Wirecutter",
+  "gearpatrol.com": "Gear Patrol", "gadgets360.com": "Gadgets 360", "91mobiles.com": "91mobiles", "digit.in": "Digit", "vogue.in": "Vogue India", "elle.in": "Elle India", "graziamagazine.in": "Grazia India", "byrdie.com": "Byrdie", "allure.com": "Allure", "techradar.com": "TechRadar", "cnet.com": "CNET", "tomsguide.com": "Tom's Guide", "nytimes.com": "Wirecutter",
 };
 
 function diagnoseRoute(url: URL): RouteType {

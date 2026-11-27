@@ -22,25 +22,28 @@ export type BrandPatch = Pick<Brand, "name" | "domain" | "category" | "competito
 export interface Store {
   readonly source: "neon" | "local";
   getSnapshot(): Promise<Snapshot>;
-  updateBrand(patch: BrandPatch): Promise<Brand>;
+  updateBrand(id: string, patch: BrandPatch): Promise<Brand>;
+  addBrand(patch: BrandPatch): Promise<Brand>;
   setStatus(publicationId: string, status: OutreachStatus): Promise<void>;
   saveAsset(publicationId: string, persona: PersonaMode, fields: AssetFields): Promise<OutreachAsset>;
   addPublication(pub: Publication): Promise<void>;
   /** Overwrites an analysed publication (same id) with fresh contacts, anatomy and assets. */
   replacePublication(pub: Publication): Promise<void>;
-  /** Wipes every brand, publication, contact and asset, then re-seeds the Neeman's demo data. */
+  /** Wipes every brand, publication, contact and asset, then re-seeds the 3 demo brands. */
   reset(): Promise<void>;
 }
 
 /* ───────────────────────────── local fallback ───────────────────────────── */
 
 const FILE = path.join(process.cwd(), ".data", "store.json");
-type LocalState = { brand: Brand; publications: Publication[] };
+type LocalState = { brands: Brand[]; publications: Publication[] };
+const newBrand = (patch: BrandPatch): Brand => ({ id: `brand_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, ...patch, createdAt: new Date().toISOString() });
 const g = globalThis as unknown as { __branlyLocal?: Promise<LocalState> };
 
 async function loadLocal(): Promise<LocalState> {
   try {
-    return JSON.parse(await fs.readFile(FILE, "utf8")) as LocalState;
+    const s = JSON.parse(await fs.readFile(FILE, "utf8")) as LocalState;
+    return Array.isArray(s.brands) ? s : buildSeed();
   } catch {
     return buildSeed();
   }
@@ -67,11 +70,20 @@ function localStore(): Store {
       const s = await state();
       return { ...structuredClone(s), source: "local" };
     },
-    async updateBrand(patch) {
+    async updateBrand(id, patch) {
       const s = await state();
-      s.brand = { ...s.brand, ...patch };
+      const i = s.brands.findIndex((b) => b.id === id);
+      if (i < 0) throw new Error("Brand not found");
+      s.brands[i] = { ...s.brands[i], ...patch };
       await persist(s);
-      return structuredClone(s.brand);
+      return structuredClone(s.brands[i]);
+    },
+    async addBrand(patch) {
+      const s = await state();
+      const b = newBrand(patch);
+      s.brands.push(b);
+      await persist(s);
+      return structuredClone(b);
     },
     async setStatus(id, status) {
       const s = await state();
@@ -140,7 +152,7 @@ function neonStore(url: string): Store {
   const db = drizzle(sql, { schema });
   let ready: Promise<void> | null = null;
 
-  const insertChildren = async (p: Publication) => {
+  const insertChildren = async (p: Pick<Publication, "contacts" | "assets">) => {
     if (p.contacts.length) await db.insert(contacts).values(p.contacts);
     const assets = Object.values(p.assets);
     if (assets.length) await db.insert(outreachAssets).values(assets.map((a) => ({ ...a, updatedAt: new Date(a.updatedAt) })));
@@ -165,8 +177,9 @@ function neonStore(url: string): Store {
   };
   const seedAll = async () => {
     const seed = buildSeed();
-    await db.insert(brands).values({ ...seed.brand, createdAt: new Date(seed.brand.createdAt) });
-    for (const p of seed.publications) await insertPublication(p);
+    await db.insert(brands).values(seed.brands.map((b) => ({ ...b, createdAt: new Date(b.createdAt) })));
+    await db.insert(publications).values(seed.publications.map(pubRow));
+    await insertChildren({ contacts: seed.publications.flatMap((p) => p.contacts), assets: Object.fromEntries(seed.publications.flatMap((p) => Object.values(p.assets).map((a) => [a.id, a]))) });
   };
   const ensure = () => (ready ??= init().catch((e) => ((ready = null), Promise.reject(e))));
 
@@ -179,15 +192,15 @@ function neonStore(url: string): Store {
     source: "neon",
     async getSnapshot() {
       await ensure();
-      const [brandRow] = await db.select().from(brands).limit(1);
-      const [pubRows, contactRows, assetRows] = await Promise.all([
+      const [brandRows, pubRows, contactRows, assetRows] = await Promise.all([
+        db.select().from(brands).orderBy(brands.createdAt, brands.name),
         db.select().from(publications).orderBy(publications.createdAt, publications.name),
         db.select().from(contacts),
         db.select().from(outreachAssets),
       ]);
       return {
         source: "neon",
-        brand: { ...brandRow, createdAt: brandRow.createdAt.toISOString() },
+        brands: brandRows.map((b) => ({ ...b, createdAt: b.createdAt.toISOString() })),
         publications: pubRows.map((p) => ({
           ...p,
           createdAt: p.createdAt.toISOString(),
@@ -198,11 +211,17 @@ function neonStore(url: string): Store {
         })),
       };
     },
-    async updateBrand(patch) {
+    async updateBrand(id, patch) {
       await ensure();
-      const [row] = await db.select({ id: brands.id }).from(brands).limit(1);
-      const [updated] = await db.update(brands).set(patch).where(eq(brands.id, row.id)).returning();
+      const [updated] = await db.update(brands).set(patch).where(eq(brands.id, id)).returning();
+      if (!updated) throw new Error("Brand not found");
       return { ...updated, createdAt: updated.createdAt.toISOString() };
+    },
+    async addBrand(patch) {
+      await ensure();
+      const b = newBrand(patch);
+      const [row] = await db.insert(brands).values({ ...b, createdAt: new Date(b.createdAt) }).returning();
+      return { ...row, createdAt: row.createdAt.toISOString() };
     },
     async setStatus(id, status) {
       await ensure();

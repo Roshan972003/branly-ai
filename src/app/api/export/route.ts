@@ -7,9 +7,13 @@ const esc = (v: unknown) => {
 };
 
 export async function GET(req: Request) {
-  const p = new URL(req.url).searchParams.get("persona");
+  const q = new URL(req.url).searchParams;
+  const p = q.get("persona");
+  const brandId = q.get("brandId");
   const persona: PersonaMode = PERSONAS.find((x) => x === p) ?? "branly_agency";
-  const { publications } = await getStore().getSnapshot();
+  const snap = await getStore().getSnapshot();
+  const brand = snap.brands.find((b) => b.id === brandId) ?? snap.brands[0];
+  const publications = snap.publications.filter((x) => x.brandId === brand?.id);
 
   const head = [
     "Publication", "Domain", "Region", "Article", "Article URL", "Brand mentioned", "Competitors cited",
@@ -39,7 +43,7 @@ export async function GET(req: Request) {
   return new Response("﻿" + csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="branly-outreach-${persona}.csv"`,
+      "Content-Disposition": `attachment; filename="branly-outreach-${(brand?.name ?? "all").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${persona}.csv"`,
     },
   });
 }

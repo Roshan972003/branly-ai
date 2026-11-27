@@ -12,7 +12,8 @@ import { BrandModal } from "./BrandModal";
 import { IngestModal } from "./IngestModal";
 import { AuditModal } from "./AuditModal";
 
-type Modal = "brand" | "ingest" | "audit" | null;
+type Modal = "brand" | "newbrand" | "ingest" | "audit" | null;
+type BrandFields = Pick<Brand, "name" | "domain" | "category" | "competitors" | "valueProps" | "voiceGuide">;
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, { ...init, headers: { "Content-Type": "application/json" } });
@@ -22,8 +23,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export function Workspace({ initial }: { initial: Snapshot }) {
-  const [brand, setBrand] = useState<Brand>(initial.brand);
+  const [brands, setBrands] = useState<Brand[]>(initial.brands);
   const [pubs, setPubs] = useState<Publication[]>(initial.publications);
+  const [brandId, setBrandId] = useState<string>(initial.brands[0]?.id ?? "");
+  const brand = brands.find((b) => b.id === brandId) ?? brands[0];
+  const brandPubs = useMemo(() => pubs.filter((p) => p.brandId === brand.id), [pubs, brand.id]);
   const [persona, setPersona] = useState<PersonaMode>("branly_agency");
   const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -71,14 +75,29 @@ export function Workspace({ initial }: { initial: Snapshot }) {
     [persona, patchPub],
   );
 
-  const saveBrand = useCallback(async (b: Pick<Brand, "name" | "domain" | "category" | "competitors" | "valueProps" | "voiceGuide">) => {
-    setBrand(await api<Brand>("/api/brand", { method: "PUT", body: JSON.stringify(b) }));
+  const saveBrand = useCallback(async (b: BrandFields) => {
+    const saved = await api<Brand>("/api/brand", { method: "PUT", body: JSON.stringify({ id: brandId, ...b }) });
+    setBrands((all) => all.map((x) => (x.id === saved.id ? saved : x)));
+  }, [brandId]);
+
+  const addBrand = useCallback(async (b: BrandFields) => {
+    const saved = await api<Brand>("/api/brand", { method: "POST", body: JSON.stringify(b) });
+    setBrands((all) => [...all, saved]);
+    setBrandId(saved.id);
+    setSelectedId(null);
+  }, []);
+
+  const switchBrand = useCallback((id: string) => {
+    setBrandId(id);
+    setSelectedId(null);
+    setFilters({ q: "", region: "all", route: "all", status: "all" });
   }, []);
 
   const refresh = useCallback(async () => {
     const s = await api<Snapshot>("/api/snapshot");
-    setBrand(s.brand);
+    setBrands(s.brands);
     setPubs(s.publications);
+    setBrandId((cur) => (s.brands.some((b) => b.id === cur) ? cur : (s.brands[0]?.id ?? "")));
   }, []);
 
   const resetDemo = useCallback(async () => {
@@ -88,7 +107,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
 
   const visible = useMemo(() => {
     const q = filters.q.trim().toLowerCase();
-    return pubs.filter((p) => {
+    return brandPubs.filter((p) => {
       if (filters.region !== "all" && (filters.region === "IN" ? p.region !== "IN" : p.region !== "GLOBAL")) return false;
       if (filters.route !== "all" && routeGroup(p.routeType) !== filters.route) return false;
       if (filters.status !== "all" && p.outreachStatus !== filters.status) return false;
@@ -96,7 +115,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
       const hay = [p.name, p.domain, p.articleTitle, ...p.competitorsMentioned, ...p.contacts.map((c) => c.fullName)].join(" ").toLowerCase();
       return hay.includes(q);
     });
-  }, [pubs, filters]);
+  }, [brandPubs, filters]);
 
   const selected = pubs.find((p) => p.id === selectedId) ?? null;
   const closeDrawer = useCallback(() => setSelectedId(null), []);
@@ -105,13 +124,16 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   return (
     <div className="min-h-screen">
       <TopBar
+        brands={brands}
         brand={brand}
+        onSwitch={switchBrand}
+        onAddBrand={() => setModal("newbrand")}
         persona={persona}
         onPersona={setPersona}
         onBrand={() => setModal("brand")}
         onIngest={() => setModal("ingest")}
         onAudit={() => setModal("audit")}
-        exportHref={`/api/export?persona=${persona}`}
+        exportHref={`/api/export?persona=${persona}&brandId=${brand.id}`}
       />
       <main className="mx-auto max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
         {error && (
@@ -127,8 +149,8 @@ export function Workspace({ initial }: { initial: Snapshot }) {
             Running on the local fallback store (no <code className="rounded bg-black/[0.05] px-1">DATABASE_URL</code>). Seed contacts and evidence are illustrative demo data. Use “Ingest Cited URLs” to add real articles.
           </p>
         )}
-        <KpiStrip brand={brand} pubs={pubs} persona={persona} />
-        <FilterBar filters={filters} onChange={setFilters} total={pubs.length} shown={visible.length} />
+        <KpiStrip brand={brand} pubs={brandPubs} persona={persona} />
+        <FilterBar filters={filters} onChange={setFilters} total={brandPubs.length} shown={visible.length} />
         <OutreachTable pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
       </main>
 
@@ -142,9 +164,17 @@ export function Workspace({ initial }: { initial: Snapshot }) {
           onRegenerate={(angle, note) => regenerate(selected.id, angle, note)}
         />
       )}
-      {modal === "brand" && <BrandModal brand={brand} onClose={closeModal} onSave={saveBrand} onReset={resetDemo} />}
+      {modal === "brand" && <BrandModal key={brand.id} brand={brand} onClose={closeModal} onSave={saveBrand} onReset={resetDemo} />}
+      {modal === "newbrand" && (
+        <BrandModal
+          isNew
+          brand={{ id: "", name: "", domain: "", category: "", competitors: [], valueProps: [], voiceGuide: "", createdAt: "" }}
+          onClose={closeModal}
+          onSave={addBrand}
+        />
+      )}
       {modal === "ingest" && <IngestModal brandId={brand.id} onClose={closeModal} onDone={refresh} />}
-      {modal === "audit" && <AuditModal pubs={pubs} brand={brand} onClose={closeModal} />}
+      {modal === "audit" && <AuditModal pubs={brandPubs} brand={brand} onClose={closeModal} />}
     </div>
   );
 }

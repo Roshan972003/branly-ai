@@ -102,7 +102,7 @@ export function generateAsset(
       "Sponsored Placement": `Placement enquiry: ${brand.name} in "${shortTitle(title)}"`,
     }[pub.routeType],
     `New test data for your ${cat} guide: ${brand.name}`,
-    `Can we send you a pair? ${brand.name} x ${pub.name}`,
+    `Can we send you a sample? ${brand.name} x ${pub.name}`,
   ][a]!;
 
   const pitchBody = `${greet}\n\n${intro}\n\n${hooks[a]}\n\n${asks[pub.routeType]}\n\n${sign}`;

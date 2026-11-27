@@ -7,7 +7,7 @@ import { Button, Field, Modal, inputCls } from "./ui";
 type Patch = Pick<Brand, "name" | "domain" | "category" | "competitors" | "valueProps" | "voiceGuide">;
 const lines = (s: string) => s.split("\n").map((x) => x.trim()).filter(Boolean);
 
-export function BrandModal({ brand, onClose, onSave, onReset }: { brand: Brand; onClose: () => void; onSave: (b: Patch) => Promise<void>; onReset: () => Promise<void> }) {
+export function BrandModal({ brand, onClose, onSave, onReset, isNew }: { brand: Brand; onClose: () => void; onSave: (b: Patch) => Promise<void>; onReset?: () => Promise<void>; isNew?: boolean }) {
   const [name, setName] = useState(brand.name);
   const [domain, setDomain] = useState(brand.domain);
   const [category, setCategory] = useState(brand.category);
@@ -34,11 +34,11 @@ export function BrandModal({ brand, onClose, onSave, onReset }: { brand: Brand; 
   };
 
   const reset = async () => {
-    if (!confirm("Delete all current rows and reload the Neeman's demo data?")) return;
+    if (!confirm("Delete all current rows and reload the 3 demo brands (Neeman's, Minimalist, boAt)?")) return;
     setBusy(true);
     setErr(null);
     try {
-      await onReset();
+      await onReset?.();
       onClose();
     } catch (e) {
       setErr((e as Error).message);
@@ -47,7 +47,7 @@ export function BrandModal({ brand, onClose, onSave, onReset }: { brand: Brand; 
   };
 
   return (
-    <Modal title="Brand & Voice Guide" subtitle="Changes apply to every new or regenerated draft. Existing drafts are not rewritten." onClose={onClose}>
+    <Modal title={isNew ? "Add New Brand" : "Brand & Voice Guide"} subtitle={isNew ? "Creates an empty brand workspace. Ingest cited URLs to populate it." : "Changes apply to every new or regenerated draft. Existing drafts are not rewritten."} onClose={onClose}>
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-3">
           <Field label="Brand name"><input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} /></Field>
@@ -63,7 +63,7 @@ export function BrandModal({ brand, onClose, onSave, onReset }: { brand: Brand; 
         </Field>
         {err && <p role="alert" className="text-xs text-red-600">{err}</p>}
         <div className="flex items-center justify-between gap-2 pt-1">
-          <button type="button" className="text-[11px] text-ink2 hover:underline disabled:opacity-50" onClick={reset} disabled={busy}>Reset to Neeman&apos;s Demo Data</button>
+          {isNew || !onReset ? <span /> : <button type="button" className="text-[11px] text-ink2 hover:underline disabled:opacity-50" onClick={reset} disabled={busy}>Reset Demo Data</button>}
           <div className="flex gap-2">
           <Button onClick={onClose}>Cancel</Button>
           <Button variant="primary" onClick={submit} disabled={busy}>{busy ? "Saving…" : "Save"}</Button>

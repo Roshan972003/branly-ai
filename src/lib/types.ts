@@ -101,7 +101,7 @@ export interface Publication {
 }
 
 export interface Snapshot {
-  brand: Brand;
+  brands: Brand[];
   publications: Publication[];
   source: "neon" | "local";
 }

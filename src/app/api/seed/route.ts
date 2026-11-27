@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { getStore } from "@/db/store";
 
-/** POST { reset: true } wipes all rows and re-seeds the Neeman's demo data. */
+export const maxDuration = 60;
+
+/** POST { reset: true } wipes all rows and re-seeds the 3 demo brands. */
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as { reset?: boolean } | null;
   const store = getStore();

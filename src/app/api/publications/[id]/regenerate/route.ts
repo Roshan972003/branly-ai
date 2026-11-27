@@ -14,9 +14,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { personaMode, angle, note } = parsed.data;
 
   const store = getStore();
-  const { brand, publications } = await store.getSnapshot();
+  const { brands, publications } = await store.getSnapshot();
   const pub = publications.find((p) => p.id === id);
-  if (!pub) return NextResponse.json({ error: "Publication not found" }, { status: 404 });
+  const brand = brands.find((b) => b.id === pub?.brandId);
+  if (!pub || !brand) return NextResponse.json({ error: "Publication not found" }, { status: 404 });
 
   const saved: Partial<Record<(typeof PERSONAS)[number], OutreachAsset>> = {};
   let engine: "gemini" | "template" = "template";

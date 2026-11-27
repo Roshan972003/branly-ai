@@ -11,10 +11,11 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Provide 1-15 URLs and a brandId" }, { status: 400 });
 
   const store = getStore();
-  const { brand, publications } = await store.getSnapshot();
-  if (brand.id !== parsed.data.brandId) return Response.json({ error: "Unknown brand" }, { status: 404 });
+  const { brands, publications } = await store.getSnapshot();
+  const brand = brands.find((b) => b.id === parsed.data.brandId);
+  if (!brand) return Response.json({ error: "Unknown brand" }, { status: 404 });
 
-  const known = new Map(publications.map((p) => [p.articleUrl, p]));
+  const known = new Map(publications.filter((p) => p.brandId === brand.id).map((p) => [p.articleUrl, p]));
   const { force } = parsed.data;
   const queue = [...new Set(parsed.data.urls.map((u) => u.trim()).filter(Boolean))];
   const enc = new TextEncoder();

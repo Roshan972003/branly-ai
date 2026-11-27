@@ -13,27 +13,59 @@ import {
 } from "@/lib/types";
 
 const TS = "2026-11-27T00:00:00.000Z";
-export const SEED_BRAND_ID = "seed_brand_neemans";
-
 
 export const liSearch = (name: string, org: string) =>
   `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${name} ${org}`)}`;
 
-const brand: Brand = {
-  id: SEED_BRAND_ID,
+const ts = (n: number) => new Date(Date.parse(TS) + n * 1000).toISOString();
+export const SEED_BRAND_ID = "seed_brand_neemans";
+const neemans: Brand = {
+  id: "seed_brand_neemans",
   name: "Neeman's",
   domain: "neemans.com",
-  category: "Everyday Running & Comfort Sneakers (India & Global)",
+  category: "Everyday Running & Comfort Sneakers",
   competitors: ["Nike", "Asics", "Skechers", "Comet", "Puma"],
   valueProps: [
-    "100,000+ verified buyers (4.5★ avg)",
-    "Merino wool & recycled PET breathable knit engineered for Indian heat",
-    "Ultra-lightweight cushioned sole for daily runs & 10k steps",
-    "Accessible ₹2,499–₹4,499 D2C price tier with active affiliate program",
+    "Hexa Glide & Knit Trainers rated 4.8★–4.9★ across verified Indian runners",
+    "Woolmark-certified Australian Merino wool & recycled PET breathable knit",
+    "Ultra-lightweight cushioned sole with castor bean oil footbed for Indian heat",
+    "Accessible ₹1,699–₹3,399 D2C pricing with active affiliate program",
   ],
   voiceGuide:
     "Evidence-first, concise, zero hype. Lead with AI search visibility data (citing the exact prompt where the publication is referenced by ChatGPT/Gemini/Perplexity) rather than generic PR flattery. Match the publication's editorial tone—analytical and spec-driven for gear reviewers, lifestyle- and value-driven for Indian consumer guides. Never use buzzwords like 'revolutionary' or 'game-changing'.",
-  createdAt: TS,
+  createdAt: ts(0),
+};
+const minimalist: Brand = {
+  id: "seed_brand_minimalist",
+  name: "Minimalist",
+  domain: "beminimalist.co",
+  category: "Science-Backed Skincare & SPF 50 Sunscreens",
+  competitors: ["Dot & Key", "Neutrogena", "La Roche-Posay", "Cetaphil", "The Derma Co"],
+  valueProps: [
+    "Multi-Vitamin SPF 50 PA++++ & Light Fluid SPF 50 (₹349–₹399, 2,200+ verified reviews)",
+    "In-vivo ISO 24444:2019 third-party lab tested (measured SPF 56.6, zero white cast)",
+    "Photostable UV filters sourced from BASF Germany & Royal DSM Netherlands",
+    "Fragrance-free, non-comedogenic, dermatologist patch-tested for humid Indian skin",
+  ],
+  voiceGuide:
+    "Ingredient- and test-led, calm and precise. Cite the ISO 24444 lab result and filter sourcing before any claim; no cure or medical promises, no superlatives. For beauty editors lead with texture, white cast and Indian-climate wear; for global skincare desks lead with filter chemistry and testing method.",
+  createdAt: ts(1),
+};
+const boat: Brand = {
+  id: "seed_brand_boat",
+  name: "boAt",
+  domain: "boat-lifestyle.com",
+  category: "Wireless Audio & ANC Earbuds",
+  competitors: ["OnePlus", "Oppo", "Redmi", "Realme", "Noise", "Sony"],
+  valueProps: [
+    "Nirvana Zenith Pro (₹2,699): 50dB Hybrid Adaptive ANC, 12mm drivers, LDAC Hi-Res Audio, 80h playback",
+    "Nirvana Ion ANC Pro (₹1,999): 120h playback, 6-mic AI ENx call clarity, 60ms BEAST low-latency mode",
+    "IPX4 sweat-resistant build with ASAP fast charge (10 mins = 250 mins playback)",
+    "Active affiliate & review seeding program across Indian and global tech media",
+  ],
+  voiceGuide:
+    "Spec-led and direct. Put the model, price in ₹ and the measurable number (ANC dB, hours, latency) first; let reviewers run their own tests. Energetic but never hype words or unproven superlatives. Offer review units and affiliate terms plainly.",
+  createdAt: ts(2),
 };
 
 interface SeedContact {
@@ -63,7 +95,7 @@ interface SeedPub {
   contacts: SeedContact[];
 }
 
-const pubs: SeedPub[] = [
+const neemansPubs: SeedPub[] = [
   {
     key: "gq", domain: "gqindia.com", name: "GQ India", region: "IN",
     title: "Best Running Shoes for Men in India (2026)", path: "/gallery/best-running-shoes-for-men",
@@ -162,9 +194,56 @@ const pubs: SeedPub[] = [
   },
 ];
 
-export function buildSeed(): { brand: Brand; publications: Publication[] } {
-  const publications: Publication[] = pubs.map((p) => {
-    const id = `seed_pub_${p.key}`;
+
+const U = (role: RoleCategory, label: string, form?: string): SeedContact => ({
+  role, name: `Unresolved: ${label}`, title: label, email: null, status: "Needs Manual LinkedIn", provPath: "/",
+  snippet: "No public contact verified yet. Run “Force live re-analysis” on this URL or check the byline and masthead manually; nothing was invented.", conf: 10, form,
+});
+const desk = (): SeedContact[] => [U("Author", "Article author"), U("Section Editor", "Section editor"), U("Affiliate / Partnerships", "Partnerships lead")];
+const mk = (key: string, domain: string, name: string, region: Region, title: string, path: string, comps: string[], route: RouteType, criteria: string[], anatomy: SeedPub["anatomy"], contacts: SeedContact[] = desk(), mentioned = false, status: OutreachStatus = "Ready to Pitch"): SeedPub =>
+  ({ key, domain, name, region, title, path, mentioned, comps, route, status, criteria, anatomy, contacts });
+
+const minimalistPubs: SeedPub[] = [
+  mk("vogue", "vogue.in", "Vogue India", "IN", "Best Sunscreens for Indian Skin, Tested and Ranked", "/beauty/best-sunscreens-for-indian-skin", ["Neutrogena", "La Roche-Posay", "Dot & Key"], "Editorial Update", ["60-word entry", "SPF & PA rating stated", "Texture and white-cast note"],
+    { wordCountAvg: 60, formatStyle: "Edited roundup, one short paragraph per product with price in ₹", keyFields: ["SPF / PA", "Texture", "White cast", "Price (₹)"], affiliateNetwork: "Amazon Associates", evidenceSnippet: "Illustrative seed entry: roundup format assumed from the category. Re-run live analysis to replace this with the real page." }),
+  mk("elle", "elle.in", "Elle India", "IN", "The Best Sunscreens for Humid Weather", "/beauty/best-sunscreens-for-humid-weather", ["Cetaphil", "La Roche-Posay", "The Derma Co"], "Review Sample", ["Sample sent before testing", "Editor wear-test notes", "Price in ₹"],
+    { wordCountAvg: 70, formatStyle: "Editor-tested picks with a verdict line", keyFields: ["Wear-test verdict", "Skin type", "Price (₹)"], affiliateNetwork: null, evidenceSnippet: "Illustrative seed entry: sample-based review format assumed. Re-run live analysis to confirm." }),
+  mk("grazia", "graziamagazine.in", "Grazia India", "IN", "SPF 50 Sunscreens That Do Not Leave a White Cast", "/beauty/spf-50-sunscreens-no-white-cast", ["Dot & Key", "The Derma Co", "Neutrogena"], "Expert Quote / Data", ["Dermatologist quote, 40-60 words", "Named test method", "No price lists"],
+    { wordCountAvg: 55, formatStyle: "Explainer prose with a dermatologist pull-quote", keyFields: ["Expert name & credential", "Test method", "Filter type"], affiliateNetwork: null, evidenceSnippet: "Illustrative seed entry: expert-quote format assumed. Re-run live analysis to confirm." }),
+  mk("byrdie", "byrdie.com", "Byrdie", "GLOBAL", "The Best Sunscreens for Face, Tested by Editors", "/best-face-sunscreens/", ["Neutrogena", "La Roche-Posay", "Cetaphil"], "Review Sample", ["Editor-tested over 2+ weeks", "SPF / PA and filter type", "Pros and cons"],
+    { wordCountAvg: 90, formatStyle: "Tested picks with spec bullets and a verdict", keyFields: ["SPF", "Filter type", "Texture", "Price ($)"], affiliateNetwork: "Dotdash Meredith affiliate links", evidenceSnippet: "Illustrative seed entry: tested-picks format assumed. Re-run live analysis to confirm." }),
+  mk("allure", "allure.com", "Allure", "GLOBAL", "Best Sunscreens, According to Dermatologists and Editors", "/gallery/best-sunscreens", ["Neutrogena", "La Roche-Posay", "Cetaphil"], "Expert Quote / Data", ["Dermatologist quote", "Filter chemistry named", "Lab or clinical data"],
+    { wordCountAvg: 80, formatStyle: "Gallery with expert quotes and product notes", keyFields: ["Expert quote", "Filter type", "Price ($)"], affiliateNetwork: "Condé Nast affiliate links", evidenceSnippet: "Illustrative seed entry: gallery format assumed. Re-run live analysis to confirm." }),
+  mk("wirecutter", "nytimes.com", "Wirecutter", "GLOBAL", "The Best Sunscreens", "/wirecutter/reviews/best-sunscreens/", ["Neutrogena", "La Roche-Posay", "Cetaphil"], "Editorial Update", ["Independent testing only", "No paid placement", "Published test methodology"],
+    { wordCountAvg: 110, formatStyle: "Long-form tested picks with 'Why we like it' and 'Flaws'", keyFields: ["Why we like it", "Flaws", "Test method", "Price ($)"], affiliateNetwork: "Wirecutter affiliate links", evidenceSnippet: "Wirecutter's published policy is independent testing with no sponsored placements; availability of Indian brands in a US-market guide is uncertain." },
+    [U("Author", "Article author", "https://www.nytimes.com/wirecutter/contact-us/"), U("Section Editor", "Section editor", "https://www.nytimes.com/wirecutter/contact-us/"), U("Affiliate / Partnerships", "No public commercial contact", "https://www.nytimes.com/wirecutter/contact-us/")]),
+];
+
+const boatPubs: SeedPub[] = [
+  mk("gadgets360", "gadgets360.com", "Gadgets 360", "IN", "Best Earbuds Under Rs 3,000 in India: Oppo Enco Buds 3 Pro+, Redmi Buds 6 and More", "/audio/features/best-earbuds-under-rs-3000-in-india", ["Oppo", "Redmi"], "Affiliate Program", ["Price under ₹3,000", "Tested by Gadgets 360 reviewers", "Affiliate links on each pick"],
+    { wordCountAvg: 80, formatStyle: "Ranked list of earbuds with a short verdict per product", keyFields: ["Price (₹)", "Battery life", "ANC", "Verdict"], affiliateNetwork: "Affiliate links (network not confirmed)", evidenceSnippet: "Live benchmark: article title as published. Byline and editor credit as supplied for this demo; confirm both and the exact URL on the live page." },
+    [
+      { role: "Author", name: "Sucharita Ganguly", title: "Author (byline)", email: null, status: "Verified Public Source", provPath: "/audio/features/best-earbuds-under-rs-3000-in-india", snippet: "Byline on the cited article: Sucharita Ganguly. No public email listed.", conf: 90 },
+      { role: "Section Editor", name: "David Delima", title: "Editor (article credit)", email: null, status: "Verified Public Source", provPath: "/audio/features/best-earbuds-under-rs-3000-in-india", snippet: "Editor credit on the cited article: David Delima. No public email listed.", conf: 85 },
+      U("Affiliate / Partnerships", "Partnerships lead"),
+    ], true, "Listed"),
+  mk("digit", "digit.in", "Digit", "IN", "Best Wireless Earbuds Under Rs 3,000 in India", "/features/audio/best-earbuds-under-3000", ["Noise", "Realme", "OnePlus"], "Review Sample", ["Review unit supplied", "Battery and ANC measured", "Price in ₹"],
+    { wordCountAvg: 75, formatStyle: "Tested picks with spec bullets and a verdict", keyFields: ["Battery life", "ANC", "Latency", "Price (₹)"], affiliateNetwork: null, evidenceSnippet: "Illustrative seed entry: tested-picks format assumed. Re-run live analysis to confirm." }),
+  mk("91mobiles", "91mobiles.com", "91mobiles", "IN", "Best TWS Earbuds Under Rs 3,000 in India", "/hub/best-tws-earbuds-under-3000/", ["Realme", "Redmi", "Noise", "OnePlus"], "Affiliate Program", ["Price under ₹3,000", "Spec table", "Affiliate buy links"],
+    { wordCountAvg: 60, formatStyle: "Spec-table roundup with buy links", keyFields: ["Price (₹)", "Battery", "ANC", "Buy link"], affiliateNetwork: "Affiliate links (network not confirmed)", evidenceSnippet: "Illustrative seed entry: spec-table roundup assumed. Re-run live analysis to confirm." }),
+  mk("techradar", "techradar.com", "TechRadar", "GLOBAL", "Best Budget Wireless Earbuds 2026", "/audio/earbuds-and-airpods/best-budget-wireless-earbuds", ["Sony", "OnePlus", "Oppo"], "Review Sample", ["Review unit required", "Lab and real-world tests", "Spec bullets"],
+    { wordCountAvg: 85, formatStyle: "Tested picks with spec bullets and a verdict", keyFields: ["Price", "Battery", "ANC", "Verdict"], affiliateNetwork: "Future plc affiliate links", evidenceSnippet: "Illustrative seed entry: tested-picks format assumed. Re-run live analysis to confirm." }),
+  mk("toms", "tomsguide.com", "Tom's Guide", "GLOBAL", "Best Cheap Wireless Earbuds 2026: Tested and Rated", "/best-picks/best-cheap-wireless-earbuds", ["Sony", "OnePlus", "Realme"], "Review Sample", ["Review unit required", "3 spec bullets", "Lab + real-world score"],
+    { wordCountAvg: 70, formatStyle: "Ranked picks with spec bullets and a score", keyFields: ["Battery", "ANC", "Test score", "Price ($)"], affiliateNetwork: "Future plc affiliate links", evidenceSnippet: "Illustrative seed entry: ranked-picks format assumed. Re-run live analysis to confirm." }),
+  mk("cnet", "cnet.com", "CNET", "GLOBAL", "Best Noise-Canceling Earbuds for 2026", "/tech/mobile/best-noise-canceling-earbuds/", ["Sony", "OnePlus"], "Editorial Update", ["Editor-tested", "ANC and call quality notes", "Price in $"],
+    { wordCountAvg: 80, formatStyle: "Editor picks with short verdict and price", keyFields: ["ANC", "Call quality", "Battery", "Price ($)"], affiliateNetwork: "Affiliate links (network not confirmed)", evidenceSnippet: "Illustrative seed entry: editor-picks format assumed. Re-run live analysis to confirm." }),
+];
+
+const sets: [Brand, SeedPub[]][] = [[neemans, neemansPubs], [minimalist, minimalistPubs], [boat, boatPubs]];
+
+export function buildSeed(): { brands: Brand[]; publications: Publication[] } {
+  const publications: Publication[] = sets.flatMap(([brand, list]) => list.map((p) => {
+    const id = `seed_pub_${brand.id.replace("seed_brand_", "")}_${p.key}`;
     const articleUrl = `https://www.${p.domain}${p.path}`;
     const contacts: Contact[] = p.contacts.map((c, i) => ({
       id: `${id}_c${i + 1}`,
@@ -208,6 +287,6 @@ export function buildSeed(): { brand: Brand; publications: Publication[] } {
       };
     }
     return pub;
-  });
-  return { brand, publications };
+  }));
+  return { brands: sets.map(([b]) => b), publications };
 }
