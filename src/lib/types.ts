@@ -38,6 +38,9 @@ export interface Visibility {
   leaderPct: number;
   avgRank: number;
   sentiment: number;
+  /** Illustrative inputs for the Citation Gap Upside estimate. */
+  monthlyAnswers?: number;
+  baseCtr?: number;
   /** Share of tracked answers naming each brand (the active brand and its rivals). */
   shares: { name: string; pct: number }[];
 }

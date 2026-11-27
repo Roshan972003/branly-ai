@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AssetFields, Brand, OutreachStatus, PersonaMode, Publication, Snapshot } from "@/lib/types";
-import { byReadiness, routeGroup } from "@/lib/utils";
+import { advanceStatus, routeGroup, sortPubs } from "@/lib/utils";
+import type { Stage } from "./drawer/GmailButton";
 import { TopBar } from "./TopBar";
 import { KpiStrip } from "./KpiStrip";
 import { VisibilityPanel } from "./VisibilityPanel";
@@ -30,10 +31,16 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const brand = brands.find((b) => b.id === brandId) ?? brands[0];
   const brandPubs = useMemo(() => pubs.filter((p) => p.brandId === brand.id), [pubs, brand.id]);
   const [persona, setPersona] = useState<PersonaMode>("branly_agency");
-  const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all" });
+  const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all", sort: "impact" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [error, setError] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const patchPub = useCallback((id: string, fn: (p: Publication) => Publication) => {
     setPubs((all) => all.map((p) => (p.id === id ? fn(p) : p)));
@@ -51,6 +58,19 @@ export function Workspace({ initial }: { initial: Snapshot }) {
       }
     },
     [pubs, patchPub],
+  );
+
+  const markSent = useCallback(
+    (id: string, stage: Stage, how: "gmail" | "fallback") => {
+      const target = ({ day0: "Day 0 Sent", day4: "Follow-up #1", day9: "Follow-up #2" } as const)[stage];
+      const cur = pubs.find((p) => p.id === id);
+      const lead = how === "gmail" ? "Opened in Gmail" : "Pitch copied, contact page opened";
+      if (cur && advanceStatus(cur.outreachStatus, target)) {
+        void changeStatus(id, target);
+        setToast(`${lead}. ${cur.name} moved to ${target}.`);
+      } else setToast(`${lead}.`);
+    },
+    [pubs, changeStatus],
   );
 
   const saveAsset = useCallback(
@@ -91,7 +111,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const switchBrand = useCallback((id: string) => {
     setBrandId(id);
     setSelectedId(null);
-    setFilters({ q: "", region: "all", route: "all", status: "all" });
+    setFilters((f) => ({ ...f, q: "", region: "all", route: "all", status: "all" }));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -108,7 +128,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
 
   const visible = useMemo(() => {
     const q = filters.q.trim().toLowerCase();
-    return [...brandPubs].sort(byReadiness).filter((p) => {
+    return sortPubs(brandPubs, filters.sort).filter((p) => {
       if (filters.region !== "all" && (filters.region === "IN" ? p.region !== "IN" : p.region !== "GLOBAL")) return false;
       if (filters.route !== "all" && routeGroup(p.routeType) !== filters.route) return false;
       if (filters.status !== "all" && p.outreachStatus !== filters.status) return false;
@@ -150,7 +170,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
             Running on the local fallback store (no <code className="rounded bg-black/[0.05] px-1">DATABASE_URL</code>). Seed contacts and evidence are illustrative demo data. Use “Ingest Cited URLs” to add real articles.
           </p>
         )}
-        <VisibilityPanel brand={brand} />
+        <VisibilityPanel brand={brand} pubs={brandPubs} />
         <KpiStrip brand={brand} pubs={brandPubs} persona={persona} />
         <FilterBar filters={filters} onChange={setFilters} total={brandPubs.length} shown={visible.length} />
         <OutreachTable pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
@@ -162,9 +182,15 @@ export function Workspace({ initial }: { initial: Snapshot }) {
           brand={brand}
           persona={persona}
           onClose={closeDrawer}
+          onSent={(stage, how) => markSent(selected.id, stage, how)}
           onSave={(f) => saveAsset(selected.id, f)}
           onRegenerate={(angle, note) => regenerate(selected.id, angle, note)}
         />
+      )}
+      {toast && (
+        <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-white shadow-lg">
+          {toast}
+        </div>
       )}
       {modal === "brand" && <BrandModal key={brand.id} brand={brand} onClose={closeModal} onSave={saveBrand} onReset={resetDemo} />}
       {modal === "newbrand" && (

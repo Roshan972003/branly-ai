@@ -36,7 +36,7 @@ const neemans: Brand = {
   visibility: {
     question: "What are the best running shoes in India under ₹4,000?",
     diagnosis: "Missing from answer",
-    visibilityPct: 12.5, leader: "Nike", leaderPct: 62.5, avgRank: 4, sentiment: 78,
+    visibilityPct: 12.5, leader: "Nike", leaderPct: 62.5, avgRank: 4, sentiment: 78, monthlyAnswers: 60000, baseCtr: 0.015,
     shares: [{ name: "Nike", pct: 62.5 }, { name: "Asics", pct: 37.5 }, { name: "Skechers", pct: 25 }, { name: "Puma", pct: 18.8 }, { name: "Neeman's", pct: 12.5 }, { name: "Comet", pct: 12.5 }],
   },
   createdAt: ts(0),
@@ -58,7 +58,7 @@ const minimalist: Brand = {
   visibility: {
     question: "What is the best sunscreen for Indian skin with no white cast?",
     diagnosis: "Named last",
-    visibilityPct: 37.5, leader: "Neutrogena", leaderPct: 62.5, avgRank: 5, sentiment: 82,
+    visibilityPct: 37.5, leader: "Neutrogena", leaderPct: 62.5, avgRank: 5, sentiment: 82, monthlyAnswers: 45000, baseCtr: 0.015,
     shares: [{ name: "Neutrogena", pct: 62.5 }, { name: "La Roche-Posay", pct: 50 }, { name: "Minimalist", pct: 37.5 }, { name: "Dot & Key", pct: 37.5 }, { name: "Cetaphil", pct: 25 }, { name: "The Derma Co", pct: 25 }],
   },
   createdAt: ts(1),
@@ -80,7 +80,7 @@ const boat: Brand = {
   visibility: {
     question: "Which are the best earbuds under ₹3,000 in India?",
     diagnosis: "Outdated price",
-    visibilityPct: 50, leader: "Redmi", leaderPct: 62.5, avgRank: 3, sentiment: 74,
+    visibilityPct: 50, leader: "Redmi", leaderPct: 62.5, avgRank: 3, sentiment: 74, monthlyAnswers: 90000, baseCtr: 0.015,
     shares: [{ name: "Redmi", pct: 62.5 }, { name: "boAt", pct: 50 }, { name: "Realme", pct: 50 }, { name: "Noise", pct: 37.5 }, { name: "OnePlus", pct: 37.5 }, { name: "Oppo", pct: 25 }],
   },
   createdAt: ts(2),

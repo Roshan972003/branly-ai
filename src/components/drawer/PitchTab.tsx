@@ -6,6 +6,7 @@ import type { AssetFields, Publication } from "@/lib/types";
 import { ANGLES } from "@/lib/copy";
 import { wordCount } from "@/lib/utils";
 import { Badge, Button, CopyButton, inputCls } from "../ui";
+import { GmailButton, type Stage } from "./GmailButton";
 
 type Props = {
   draft: AssetFields;
@@ -13,13 +14,14 @@ type Props = {
   commit: () => void;
 };
 
-export function Block({ label, meta, copy, children }: { label: string; meta?: React.ReactNode; copy: string; children: React.ReactNode }) {
+export function Block({ label, meta, action, copy, children }: { label: string; meta?: React.ReactNode; action?: React.ReactNode; copy: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-hairline bg-surface p-3">
       <div className="mb-2 flex items-center justify-between gap-2">
         <h3 className="text-[11px] font-medium uppercase tracking-wide text-ink2">{label}</h3>
         <div className="flex items-center gap-2">
           {meta}
+          {action}
           <CopyButton text={copy} />
         </div>
       </div>
@@ -29,8 +31,8 @@ export function Block({ label, meta, copy, children }: { label: string; meta?: R
 }
 
 export function PitchTab({
-  pub, draft, set, commit, onRegenerate,
-}: Props & { pub: Publication; onRegenerate: (angle: number, note?: string) => Promise<{ engine: string; angle: string }> }) {
+  pub, draft, set, commit, onRegenerate, onSent,
+}: Props & { pub: Publication; onSent: (stage: Stage, how: "gmail" | "fallback") => void; onRegenerate: (angle: number, note?: string) => Promise<{ engine: string; angle: string }> }) {
   const [angle, setAngle] = useState(0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -76,7 +78,7 @@ export function PitchTab({
       <Block label="Subject line" copy={draft.pitchSubject}>
         <input className={inputCls} value={draft.pitchSubject} onChange={(e) => set("pitchSubject", e.target.value)} onBlur={commit} aria-label="Subject line" />
       </Block>
-      <Block label="Outreach email" copy={draft.pitchBody}>
+      <Block label="Outreach email" copy={draft.pitchBody} action={<GmailButton pub={pub} subject={draft.pitchSubject} body={draft.pitchBody} stage="day0" onSent={onSent} />}>
         <textarea className={`${inputCls} min-h-[300px] leading-relaxed`} value={draft.pitchBody} onChange={(e) => set("pitchBody", e.target.value)} onBlur={commit} aria-label="Outreach email body" />
       </Block>
       <Block

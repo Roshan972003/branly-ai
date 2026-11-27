@@ -2,6 +2,7 @@
 
 import { Search } from "lucide-react";
 import { STATUSES } from "@/lib/types";
+import type { SortMode } from "@/lib/utils";
 import { Segmented, inputCls } from "./ui";
 
 export interface Filters {
@@ -9,6 +10,7 @@ export interface Filters {
   region: "all" | "IN" | "GLOBAL";
   route: "all" | "Editorial" | "Affiliate / Commercial" | "Review Unit";
   status: "all" | (typeof STATUSES)[number];
+  sort: SortMode;
 }
 
 export function FilterBar({ filters, onChange, total, shown }: { filters: Filters; onChange: (f: Filters) => void; total: number; shown: number }) {
@@ -42,6 +44,14 @@ export function FilterBar({ filters, onChange, total, shown }: { filters: Filter
           { value: "Editorial", label: "Editorial" },
           { value: "Affiliate / Commercial", label: "Affiliate / Commercial" },
           { value: "Review Unit", label: "Review" },
+        ]}
+      />
+      <Segmented
+        value={filters.sort}
+        onChange={(v) => set("sort", v)}
+        options={[
+          { value: "impact", label: "Highest Impact" },
+          { value: "status", label: "Status" },
         ]}
       />
       <select

@@ -9,6 +9,7 @@ import { ContactsTab } from "./ContactsTab";
 import { AnatomyTab } from "./AnatomyTab";
 import { PitchTab } from "./PitchTab";
 import { FollowUpTab } from "./FollowUpTab";
+import type { Stage } from "./GmailButton";
 
 const TABS = ["Contacts & Proof", "Article Anatomy", "Pitch & Blurb", "Follow-ups"] as const;
 
@@ -23,8 +24,9 @@ const fieldsOf = (a: NonNullable<Publication["assets"][PersonaMode]>): AssetFiel
 });
 
 export function Drawer({
-  pub, brand, persona, onClose, onSave, onRegenerate,
+  pub, brand, persona, onClose, onSave, onRegenerate, onSent,
 }: {
+  onSent: (stage: Stage, how: "gmail" | "fallback") => void;
   pub: Publication;
   brand: Brand;
   persona: PersonaMode;
@@ -97,6 +99,7 @@ export function Drawer({
                 pub={pub}
                 initial={fieldsOf(asset)}
                 onSave={onSave}
+                onSent={onSent}
                 onRegenerate={async (angle, note) => {
                   const r = await onRegenerate(angle, note);
                   setVersion((v) => v + 1);
@@ -113,8 +116,9 @@ export function Drawer({
 }
 
 function AssetPanes({
-  tab, pub, initial, onSave, onRegenerate,
+  tab, pub, initial, onSave, onRegenerate, onSent,
 }: {
+  onSent: (stage: Stage, how: "gmail" | "fallback") => void;
   tab: (typeof TABS)[number];
   pub: Publication;
   initial: AssetFields;
@@ -150,9 +154,9 @@ function AssetPanes({
     <>
       {status}
       {tab === "Pitch & Blurb" ? (
-        <PitchTab pub={pub} draft={draft} set={set} commit={commit} onRegenerate={onRegenerate} />
+        <PitchTab pub={pub} draft={draft} set={set} commit={commit} onRegenerate={onRegenerate} onSent={onSent} />
       ) : (
-        <FollowUpTab draft={draft} set={set} commit={commit} />
+        <FollowUpTab pub={pub} draft={draft} set={set} commit={commit} onSent={onSent} />
       )}
     </>
   );

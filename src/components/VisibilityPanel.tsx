@@ -2,19 +2,23 @@
 
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import type { Brand } from "@/lib/types";
+import type { Brand, Publication } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const ENGINES = ["ChatGPT", "Gemini", "Perplexity", "Claude", "Google AI Overviews", "Google AI Mode"];
+const ENGINES = ["ChatGPT", "Gemini", "Perplexity", "Claude", "Google AI Overviews", "Google AI Mode", "Microsoft Copilot"];
 const TONE = {
   "Missing from answer": "bg-red-50 text-red-700",
   "Named last": "bg-amber-50 text-amber-800",
   "Outdated price": "bg-orange-50 text-orange-800",
 } as const;
 
-export function VisibilityPanel({ brand }: { brand: Brand }) {
+export function VisibilityPanel({ brand, pubs }: { brand: Brand; pubs: Publication[] }) {
   const [open, setOpen] = useState(true);
   const v = brand.visibility;
+  const missing = pubs.filter((p) => !p.brandMentioned).length;
+  const gap = v ? Math.max(v.leaderPct - v.visibilityPct, 0) : 0;
+  const lift = v && pubs.length ? Math.round(gap * (missing / pubs.length) * 0.7) : 0;
+  const clicks = v?.monthlyAnswers && v.baseCtr ? Math.round(v.monthlyAnswers * (lift / 100) * v.baseCtr * 2) : null;
   return (
     <section className="mb-3 rounded-xl border border-hairline bg-surface">
       <button
@@ -69,8 +73,14 @@ export function VisibilityPanel({ brand }: { brand: Brand }) {
                   })}
                 </ul>
               </div>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-1 rounded-lg bg-emerald-50/70 px-3 py-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800">Citation Gap Upside</span>
+                <span className="text-sm"><b className="tabular-nums">+{lift}% category share</b> <span className="text-[11px] text-ink2">per month, if the {missing} missing listicles add {brand.name}</span></span>
+                {clicks !== null && <span className="text-sm"><b className="tabular-nums">≈{clicks.toLocaleString("en-IN")}</b> <span className="text-[11px] text-ink2">high-intent clicks / month</span></span>}
+                <span className="basis-full text-[10px] text-ink2">Estimate. Cited brands earn about 2× the CTR in AI answers (base {((v.baseCtr ?? 0.015) * 100).toFixed(1)}%). Inputs are demo values.</span>
+              </div>
               <p className="text-[11px] text-ink2">
-                Illustrative demo figures, not live Branly measurements. Below are the exact third-party publications AI engines cite when answering this buyer question — ranked by outreach readiness.
+                Illustrative demo figures, not live Branly measurements. Below are the exact third-party publications AI engines cite when answering this buyer question — ranked by AI Impact.
               </p>
             </>
           ) : (

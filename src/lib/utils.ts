@@ -17,19 +17,35 @@ export function routeGroup(route: string): "Editorial" | "Affiliate / Commercial
 export const isSeedId = (id: string) => id.startsWith("seed_");
 
 const resolved = (c: { fullName: string }) => !/^unresolved/i.test(c.fullName);
+const CLEAR_ROUTES = ["Editorial Update", "Affiliate Program", "Review Sample"];
+const STATUS_ORDER = ["Ready to Pitch", "Day 0 Sent", "Follow-up #1", "Follow-up #2", "Listed", "Commercial Review"];
 
-/** 0-100: how ready a publication is to pitch now. Listed articles score 0. Uses only stored contact evidence. */
-export function readiness(p: { brandMentioned: boolean; contacts: { fullName: string; email: string | null; confidenceScore: number }[] }): number {
-  if (p.brandMentioned) return 0;
-  const ok = p.contacts.filter(resolved);
-  if (!ok.length) return 5;
-  const best = Math.max(...ok.map((c) => c.confidenceScore));
-  const email = ok.some((c) => c.email) ? 15 : 0;
-  return Math.min(100, Math.round(best * 0.75 + email + Math.min(ok.length, 3) * 3.3));
+interface Scorable {
+  brandMentioned: boolean;
+  routeType: string;
+  competitorsMentioned: string[];
+  contacts: { fullName: string; verificationStatus: string }[];
 }
 
-/** Ready-to-pitch rows first, then in-progress, then listed; highest readiness first within each group. */
-export function byReadiness<T extends Parameters<typeof readiness>[0] & { outreachStatus: string }>(a: T, b: T): number {
-  const group = (p: T) => (p.brandMentioned || p.outreachStatus === "Listed" ? 2 : p.outreachStatus === "Ready to Pitch" ? 0 : 1);
-  return group(a) - group(b) || readiness(b) - readiness(a);
+/** AI Impact Score, 0-100. Missing brand 40, verified/masthead contact 30, clear route 20, rivals already cited up to 10. */
+export function impactScore(p: Scorable): number {
+  const missing = p.brandMentioned ? 0 : 40;
+  const contact = p.contacts.some((c) => resolved(c) && (c.verificationStatus === "Verified Public Source" || c.verificationStatus === "Masthead Confirmed")) ? 30 : 0;
+  const route = CLEAR_ROUTES.includes(p.routeType) ? 20 : 0;
+  const rivals = Math.round((Math.min(p.competitorsMentioned.length, 3) / 3) * 10);
+  return missing + contact + route + rivals;
+}
+
+export type SortMode = "impact" | "status";
+
+export function sortPubs<T extends Scorable & { outreachStatus: string; name: string }>(list: T[], mode: SortMode): T[] {
+  const st = (p: T) => STATUS_ORDER.indexOf(p.outreachStatus);
+  return [...list].sort((a, b) => (mode === "status" ? st(a) - st(b) : 0) || impactScore(b) - impactScore(a) || a.name.localeCompare(b.name));
+}
+
+/** Lifecycle step reached by sending a message; never moves a row backwards. */
+export function advanceStatus(current: string, target: "Day 0 Sent" | "Follow-up #1" | "Follow-up #2"): boolean {
+  const order = ["Ready to Pitch", "Day 0 Sent", "Follow-up #1", "Follow-up #2"];
+  const c = order.indexOf(current);
+  return c >= 0 && c < order.indexOf(target);
 }
