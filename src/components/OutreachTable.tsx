@@ -2,7 +2,7 @@
 
 import { ExternalLink, FileText, ShieldAlert, ShieldCheck } from "lucide-react";
 import { STATUSES, type Contact, type OutreachStatus, type Publication } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn, readiness } from "@/lib/utils";
 import { Badge, CopyButton, LinkedInIcon, Monogram, ROUTE_TONE } from "./ui";
 
 const STATUS_DOT: Record<OutreachStatus, string> = {
@@ -110,6 +110,7 @@ export function OutreachTable({
                         <span className="text-[13px] font-semibold">{p.name}</span>
                         <Badge>{p.region}</Badge>
                         {p.brandMentioned && <Badge tone="emerald">Listed</Badge>}
+                        <span className="text-[10px] tabular-nums text-ink2" title="Outreach readiness: contact evidence, email availability, resolved roles">Readiness {readiness(p)}</span>
                       </div>
                       <div className="text-[11px] text-ink2">{p.domain}</div>
                       <a

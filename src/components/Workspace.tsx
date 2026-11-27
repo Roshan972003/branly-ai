@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import type { AssetFields, Brand, OutreachStatus, PersonaMode, Publication, Snapshot } from "@/lib/types";
-import { routeGroup } from "@/lib/utils";
+import { byReadiness, routeGroup } from "@/lib/utils";
 import { TopBar } from "./TopBar";
 import { KpiStrip } from "./KpiStrip";
 import { VisibilityPanel } from "./VisibilityPanel";
@@ -108,7 +108,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
 
   const visible = useMemo(() => {
     const q = filters.q.trim().toLowerCase();
-    return brandPubs.filter((p) => {
+    return [...brandPubs].sort(byReadiness).filter((p) => {
       if (filters.region !== "all" && (filters.region === "IN" ? p.region !== "IN" : p.region !== "GLOBAL")) return false;
       if (filters.route !== "all" && routeGroup(p.routeType) !== filters.route) return false;
       if (filters.status !== "all" && p.outreachStatus !== filters.status) return false;
