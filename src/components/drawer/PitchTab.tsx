@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
-import type { AssetFields, Publication } from "@/lib/types";
+import type { AssetFields, Brand, Publication } from "@/lib/types";
+import { freshness, freshnessHook, insertHook } from "@/lib/freshness";
+import { Extractability } from "./Extractability";
 import { ANGLES } from "@/lib/copy";
 import { wordCount } from "@/lib/utils";
 import { Badge, Button, CopyButton, inputCls } from "../ui";
@@ -31,8 +33,8 @@ export function Block({ label, meta, action, copy, children }: { label: string; 
 }
 
 export function PitchTab({
-  pub, draft, set, commit, onRegenerate, onSent,
-}: Props & { pub: Publication; onSent: (stage: Stage, how: "gmail" | "fallback") => void; onRegenerate: (angle: number, note?: string) => Promise<{ engine: string; angle: string }> }) {
+  pub, brand, draft, set, commit, onRegenerate, onSent,
+}: Props & { pub: Publication; brand: Brand; onSent: (stage: Stage, how: "gmail" | "fallback") => void; onRegenerate: (angle: number, note?: string) => Promise<{ engine: string; angle: string }> }) {
   const [angle, setAngle] = useState(0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -75,6 +77,17 @@ export function PitchTab({
         <p className="text-xs text-ink2">{note ?? `Angle: ${ANGLES[0]} (default)`}</p>
       </div>
 
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => { set("pitchBody", insertHook(draft.pitchBody, freshnessHook(pub, brand))); setTimeout(commit, 0); }}
+          className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:bg-black/[0.03]"
+        >
+          + Insert Freshness Angle
+        </button>
+        <span className="text-[11px] text-ink2">{freshness(pub).label}</span>
+      </div>
+
       <Block label="Subject line" copy={draft.pitchSubject}>
         <input className={inputCls} value={draft.pitchSubject} onChange={(e) => set("pitchSubject", e.target.value)} onBlur={commit} aria-label="Subject line" />
       </Block>
@@ -87,6 +100,7 @@ export function PitchTab({
         meta={<Badge tone={/bullet/i.test(pub.articleAnatomy.formatStyle) || Math.abs(words - target) <= 8 ? "emerald" : "amber"}><span className="tabular-nums">{words} / {target} words</span></Badge>}
       >
         <textarea className={`${inputCls} min-h-[110px] leading-relaxed`} value={draft.publicationBlurb} onChange={(e) => set("publicationBlurb", e.target.value)} onBlur={commit} aria-label="Product blurb" />
+        <Extractability blurb={draft.publicationBlurb} pub={pub} brand={brand} />
       </Block>
     </div>
   );

@@ -11,6 +11,7 @@ export interface Filters {
   route: "all" | "Editorial" | "Affiliate / Commercial" | "Review Unit";
   status: "all" | (typeof STATUSES)[number];
   sort: SortMode;
+  minImpact: number;
 }
 
 export function FilterBar({ filters, onChange, total, shown }: { filters: Filters; onChange: (f: Filters) => void; total: number; shown: number }) {
@@ -54,6 +55,11 @@ export function FilterBar({ filters, onChange, total, shown }: { filters: Filter
           { value: "status", label: "Status" },
         ]}
       />
+      {filters.minImpact > 0 && (
+        <button type="button" onClick={() => set("minImpact", 0)} className="shrink-0 whitespace-nowrap rounded-full bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700" aria-label="Clear impact filter">
+          Impact {filters.minImpact}+ ×
+        </button>
+      )}
       <select
         aria-label="Status filter"
         value={filters.status}

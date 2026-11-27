@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Download, Pencil, Plus, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, Download, FileText, Pencil, Plus, ShieldCheck } from "lucide-react";
 import type { Brand, PersonaMode } from "@/lib/types";
 import { Button, Segmented } from "./ui";
 
 export function TopBar({
-  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onAudit, exportHref,
+  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onAudit, exportHref, playbookHref, onPalette,
 }: {
+  playbookHref: string;
+  onPalette: () => void;
   brands: Brand[];
   brand: Brand;
   onSwitch: (id: string) => void;
@@ -85,6 +87,9 @@ export function TopBar({
             <Plus className="size-3.5" />
             <span className="hidden lg:inline">Ingest Cited URLs</span>
           </Button>
+          <button onClick={onPalette} aria-label="Open command palette" className="hidden h-8 items-center rounded-lg border border-hairline bg-surface px-2 text-[11px] font-medium text-ink2 transition-colors hover:bg-black/[0.03] md:inline-flex">
+            ⌘K
+          </button>
           <a
             href={exportHref}
             download
@@ -92,6 +97,14 @@ export function TopBar({
           >
             <Download className="size-3.5" />
             <span className="hidden lg:inline">Export CSV</span>
+          </a>
+          <a
+            href={playbookHref}
+            download
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-[13px] font-medium transition-colors hover:bg-black/[0.03]"
+          >
+            <FileText className="size-3.5" />
+            <span className="hidden xl:inline">Export Playbook</span>
           </a>
           <Button onClick={onAudit}>
             <ShieldCheck className="size-3.5" />

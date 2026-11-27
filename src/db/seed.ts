@@ -260,7 +260,7 @@ const boatPubs: SeedPub[] = [
 const sets: [Brand, SeedPub[]][] = [[neemans, neemansPubs], [minimalist, minimalistPubs], [boat, boatPubs]];
 
 export function buildSeed(): { brands: Brand[]; publications: Publication[] } {
-  const publications: Publication[] = sets.flatMap(([brand, list]) => list.map((p) => {
+  const publications: Publication[] = sets.flatMap(([brand, list]) => list.map((p, idx) => {
     const id = `seed_pub_${brand.id.replace("seed_brand_", "")}_${p.key}`;
     const articleUrl = `https://www.${p.domain}${p.path}`;
     const contacts: Contact[] = p.contacts.map((c, i) => ({
@@ -289,7 +289,7 @@ export function buildSeed(): { brands: Brand[]; publications: Publication[] } {
       competitorsMentioned: p.comps,
       routeType: p.route,
       listingCriteria: p.criteria,
-      articleAnatomy: { ...p.anatomy, sourceUrl: articleUrl },
+      articleAnatomy: { ...p.anatomy, sourceUrl: articleUrl, publishedAt: new Date(Date.parse(TS) - [35, 130, 60, 210, 15, 100, 80, 45][idx % 8] * 86_400_000).toISOString().slice(0, 10) },
       outreachStatus: p.status,
       createdAt: TS,
       contacts,

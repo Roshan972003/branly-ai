@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AssetFields, Brand, OutreachStatus, PersonaMode, Publication, Snapshot } from "@/lib/types";
-import { advanceStatus, routeGroup, sortPubs } from "@/lib/utils";
+import { advanceStatus, impactScore, routeGroup, sortPubs } from "@/lib/utils";
 import type { Stage } from "./drawer/GmailButton";
 import { TopBar } from "./TopBar";
 import { KpiStrip } from "./KpiStrip";
@@ -13,6 +13,7 @@ import { Drawer } from "./drawer/Drawer";
 import { BrandModal } from "./BrandModal";
 import { IngestModal } from "./IngestModal";
 import { AuditModal } from "./AuditModal";
+import { CommandPalette, type Action } from "./CommandPalette";
 
 type Modal = "brand" | "newbrand" | "ingest" | "audit" | null;
 type BrandFields = Pick<Brand, "name" | "domain" | "category" | "competitors" | "valueProps" | "voiceGuide">;
@@ -31,10 +32,11 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const brand = brands.find((b) => b.id === brandId) ?? brands[0];
   const brandPubs = useMemo(() => pubs.filter((p) => p.brandId === brand.id), [pubs, brand.id]);
   const [persona, setPersona] = useState<PersonaMode>("branly_agency");
-  const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all", sort: "impact" });
+  const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all", sort: "impact", minImpact: 0 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [error, setError] = useState<string | null>(null);
+  const [palette, setPalette] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -72,6 +74,23 @@ export function Workspace({ initial }: { initial: Snapshot }) {
     },
     [pubs, changeStatus],
   );
+
+  const verify = useCallback(async (id: string) => {
+    const r = await api<{ listed: boolean; message: string; snippet?: string }>(`/api/publications/${id}/verify`, { method: "POST" });
+    if (r.listed) patchPub(id, (p) => ({ ...p, brandMentioned: true, outreachStatus: "Listed" }));
+    return r;
+  }, [patchPub]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPalette((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const saveAsset = useCallback(
     async (id: string, fields: AssetFields) => {
@@ -111,7 +130,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const switchBrand = useCallback((id: string) => {
     setBrandId(id);
     setSelectedId(null);
-    setFilters((f) => ({ ...f, q: "", region: "all", route: "all", status: "all" }));
+    setFilters((f) => ({ ...f, q: "", region: "all", route: "all", status: "all", minImpact: 0 }));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -132,6 +151,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
       if (filters.region !== "all" && (filters.region === "IN" ? p.region !== "IN" : p.region !== "GLOBAL")) return false;
       if (filters.route !== "all" && routeGroup(p.routeType) !== filters.route) return false;
       if (filters.status !== "all" && p.outreachStatus !== filters.status) return false;
+      if (filters.minImpact && impactScore(p) < filters.minImpact) return false;
       if (!q) return true;
       const hay = [p.name, p.domain, p.articleTitle, ...p.competitorsMentioned, ...p.contacts.map((c) => c.fullName)].join(" ").toLowerCase();
       return hay.includes(q);
@@ -141,6 +161,26 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const selected = pubs.find((p) => p.id === selectedId) ?? null;
   const closeDrawer = useCallback(() => setSelectedId(null), []);
   const closeModal = useCallback(() => setModal(null), []);
+
+  const download = (href: string) => {
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = "";
+    a.click();
+  };
+  const actions: Action[] = [
+    ...brands.map((b) => ({ id: `b-${b.id}`, group: "Switch brand", label: b.name, run: () => switchBrand(b.id) })),
+    { id: "p-agency", group: "Persona", label: "Branly AI Desk", run: () => setPersona("branly_agency") },
+    { id: "p-direct", group: "Persona", label: "Client Direct", run: () => setPersona("brand_direct") },
+    { id: "f-all", group: "Filter", label: "All", run: () => setFilters((f) => ({ ...f, region: "all", route: "all", status: "all", minImpact: 0, q: "" })) },
+    { id: "f-in", group: "Filter", label: "India (IN)", run: () => setFilters((f) => ({ ...f, region: "IN" })) },
+    { id: "f-gl", group: "Filter", label: "International", run: () => setFilters((f) => ({ ...f, region: "GLOBAL" })) },
+    { id: "f-hi", group: "Filter", label: "High Impact 85+", run: () => setFilters((f) => ({ ...f, minImpact: 85 })) },
+    { id: "o-ingest", group: "Open", label: "Ingest Cited URLs", run: () => setModal("ingest") },
+    { id: "o-audit", group: "Open", label: "Accuracy Audit", run: () => setModal("audit") },
+    { id: "e-csv", group: "Export", label: "CSV", run: () => download(`/api/export?persona=${persona}&brandId=${brand.id}`) },
+    { id: "e-pb", group: "Export", label: "Campaign Playbook", run: () => download(`/api/playbook?persona=${persona}&brandId=${brand.id}`) },
+  ];
 
   return (
     <div className="min-h-screen">
@@ -155,6 +195,8 @@ export function Workspace({ initial }: { initial: Snapshot }) {
         onIngest={() => setModal("ingest")}
         onAudit={() => setModal("audit")}
         exportHref={`/api/export?persona=${persona}&brandId=${brand.id}`}
+        playbookHref={`/api/playbook?persona=${persona}&brandId=${brand.id}`}
+        onPalette={() => setPalette(true)}
       />
       <main className="mx-auto max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
         {error && (
@@ -173,7 +215,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
         <VisibilityPanel brand={brand} pubs={brandPubs} />
         <KpiStrip brand={brand} pubs={brandPubs} persona={persona} />
         <FilterBar filters={filters} onChange={setFilters} total={brandPubs.length} shown={visible.length} />
-        <OutreachTable pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
+        <OutreachTable navEnabled={!selectedId && !modal && !palette} pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
       </main>
 
       {selected && (
@@ -183,10 +225,12 @@ export function Workspace({ initial }: { initial: Snapshot }) {
           persona={persona}
           onClose={closeDrawer}
           onSent={(stage, how) => markSent(selected.id, stage, how)}
+          onVerify={() => verify(selected.id)}
           onSave={(f) => saveAsset(selected.id, f)}
           onRegenerate={(angle, note) => regenerate(selected.id, angle, note)}
         />
       )}
+      {palette && <CommandPalette actions={actions} onClose={() => setPalette(false)} />}
       {toast && (
         <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-white shadow-lg">
           {toast}

@@ -64,6 +64,8 @@ export interface ArticleAnatomy {
   affiliateNetwork: string | null;
   evidenceSnippet: string;
   sourceUrl: string;
+  /** ISO date the article was published or last updated, when known. */
+  publishedAt?: string | null;
   scrapeMethod?: "Jina" | "Direct Fetch" | "Search Index Fallback";
 }
 

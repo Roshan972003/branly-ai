@@ -9,9 +9,10 @@ import { ContactsTab } from "./ContactsTab";
 import { AnatomyTab } from "./AnatomyTab";
 import { PitchTab } from "./PitchTab";
 import { FollowUpTab } from "./FollowUpTab";
+import { AnswerTab } from "./AnswerTab";
 import type { Stage } from "./GmailButton";
 
-const TABS = ["Contacts & Proof", "Article Anatomy", "Pitch & Blurb", "Follow-ups"] as const;
+const TABS = ["Contacts & Proof", "Article Anatomy", "AI Answer Impact", "Pitch & Blurb", "Follow-ups"] as const;
 
 const fieldsOf = (a: NonNullable<Publication["assets"][PersonaMode]>): AssetFields => ({
   pitchSubject: a.pitchSubject,
@@ -24,8 +25,9 @@ const fieldsOf = (a: NonNullable<Publication["assets"][PersonaMode]>): AssetFiel
 });
 
 export function Drawer({
-  pub, brand, persona, onClose, onSave, onRegenerate, onSent,
+  pub, brand, persona, onClose, onSave, onRegenerate, onSent, onVerify,
 }: {
+  onVerify: () => Promise<{ listed: boolean; message: string; snippet?: string }>;
   onSent: (stage: Stage, how: "gmail" | "fallback") => void;
   pub: Publication;
   brand: Brand;
@@ -70,6 +72,7 @@ export function Drawer({
               <X className="size-4" />
             </Button>
           </div>
+          {!pub.brandMentioned && <VerifyRow onVerify={onVerify} />}
           <nav role="tablist" className="-mb-px mt-3 flex gap-4 overflow-x-auto">
             {TABS.map((t) => (
               <button
@@ -90,10 +93,12 @@ export function Drawer({
 
         <div className="flex-1 overflow-y-auto bg-canvas/50 px-5 py-4">
           {tab === "Contacts & Proof" && <ContactsTab pub={pub} />}
+          {tab === "AI Answer Impact" && <AnswerTab pub={pub} brand={brand} />}
           {tab === "Article Anatomy" && <AnatomyTab pub={pub} blurb={asset?.publicationBlurb ?? ""} />}
           {(tab === "Pitch & Blurb" || tab === "Follow-ups") &&
             (asset ? (
               <AssetPanes
+                brand={brand}
                 key={`${pub.id}:${persona}:${version}`}
                 tab={tab}
                 pub={pub}
@@ -116,8 +121,9 @@ export function Drawer({
 }
 
 function AssetPanes({
-  tab, pub, initial, onSave, onRegenerate, onSent,
+  tab, pub, brand, initial, onSave, onRegenerate, onSent,
 }: {
+  brand: Brand;
   onSent: (stage: Stage, how: "gmail" | "fallback") => void;
   tab: (typeof TABS)[number];
   pub: Publication;
@@ -154,10 +160,38 @@ function AssetPanes({
     <>
       {status}
       {tab === "Pitch & Blurb" ? (
-        <PitchTab pub={pub} draft={draft} set={set} commit={commit} onRegenerate={onRegenerate} onSent={onSent} />
+        <PitchTab pub={pub} brand={brand} draft={draft} set={set} commit={commit} onRegenerate={onRegenerate} onSent={onSent} />
       ) : (
         <FollowUpTab pub={pub} draft={draft} set={set} commit={commit} onSent={onSent} />
       )}
     </>
+  );
+}
+
+function VerifyRow({ onVerify }: { onVerify: () => Promise<{ listed: boolean; message: string; snippet?: string }> }) {
+  const [busy, setBusy] = useState(false);
+  const [res, setRes] = useState<{ listed: boolean; message: string; snippet?: string } | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const run = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setRes(await onVerify());
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-2.5 space-y-1.5">
+      <Button size="sm" onClick={run} disabled={busy}>{busy ? "Checking live page…" : "Check Live Page for Listing"}</Button>
+      {res && (
+        <p role="status" className={cn("rounded-lg px-2.5 py-1.5 text-[12px]", res.listed ? "bg-emerald-50 text-emerald-800" : "bg-amber-50 text-amber-900")}>
+          {res.message}{res.snippet && <span className="mt-0.5 block text-[11px] opacity-80">…{res.snippet}…</span>}
+        </p>
+      )}
+      {err && <p role="alert" className="text-[12px] text-red-600">{err}</p>}
+    </div>
   );
 }

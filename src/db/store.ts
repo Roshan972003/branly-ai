@@ -25,6 +25,8 @@ export interface Store {
   updateBrand(id: string, patch: BrandPatch): Promise<Brand>;
   addBrand(patch: BrandPatch): Promise<Brand>;
   setStatus(publicationId: string, status: OutreachStatus): Promise<void>;
+  /** Marks the brand as found on the live page and the row as Listed. */
+  markListed(publicationId: string): Promise<void>;
   saveAsset(publicationId: string, persona: PersonaMode, fields: AssetFields): Promise<OutreachAsset>;
   addPublication(pub: Publication): Promise<void>;
   /** Overwrites an analysed publication (same id) with fresh contacts, anatomy and assets. */
@@ -84,6 +86,13 @@ function localStore(): Store {
       s.brands.push(b);
       await persist(s);
       return structuredClone(b);
+    },
+    async markListed(id) {
+      const s = await state();
+      const p = findPub(s, id);
+      p.brandMentioned = true;
+      p.outreachStatus = "Listed";
+      await persist(s);
     },
     async setStatus(id, status) {
       const s = await state();
@@ -223,6 +232,10 @@ function neonStore(url: string): Store {
       const b = newBrand(patch);
       const [row] = await db.insert(brands).values({ ...b, createdAt: new Date(b.createdAt) }).returning();
       return { ...row, createdAt: row.createdAt.toISOString() };
+    },
+    async markListed(id) {
+      await ensure();
+      await db.update(publications).set({ brandMentioned: true, outreachStatus: "Listed" }).where(eq(publications.id, id));
     },
     async setStatus(id, status) {
       await ensure();

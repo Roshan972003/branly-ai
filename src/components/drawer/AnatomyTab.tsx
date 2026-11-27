@@ -3,6 +3,7 @@
 import { CheckCircle2, ExternalLink } from "lucide-react";
 import type { Publication } from "@/lib/types";
 import { wordCount } from "@/lib/utils";
+import { freshness } from "@/lib/freshness";
 import { Badge } from "../ui";
 
 function Tile({ label, value }: { label: string; value: React.ReactNode }) {
@@ -25,6 +26,7 @@ export function AnatomyTab({ pub, blurb }: { pub: Publication; blurb: string }) 
       <div className="grid grid-cols-2 gap-3">
         <Tile label="Target word count" value={<span className="text-xl tabular-nums">{a.wordCountAvg}</span>} />
         <Tile label="Affiliate network" value={a.affiliateNetwork ?? "None detected"} />
+        <div className="col-span-2"><Tile label="Freshness & update hook" value={<>{freshness(pub).label}<span className="mt-0.5 block text-[11px] font-normal text-ink2">{a.publishedAt ? `Published or updated ${a.publishedAt}. ` : ""}AI engines favour pages refreshed within 90 days.</span></>} /></div>
         {a.scrapeMethod && a.scrapeMethod !== "Jina" && (
           <div className="col-span-2">
             <Tile label="Page source" value={a.scrapeMethod} />

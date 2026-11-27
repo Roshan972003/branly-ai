@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect } from "react";
 import { ExternalLink, FileText, ShieldAlert, ShieldCheck } from "lucide-react";
 import { STATUSES, type Contact, type OutreachStatus, type Publication } from "@/lib/types";
 import { cn, impactScore } from "@/lib/utils";
+import { freshness } from "@/lib/freshness";
 import { Badge, CopyButton, LinkedInIcon, Monogram, ROUTE_TONE } from "./ui";
 
 const STATUS_DOT: Record<OutreachStatus, string> = {
@@ -57,13 +59,32 @@ function ContactLine({ c }: { c: Contact }) {
 }
 
 export function OutreachTable({
-  pubs, selectedId, onSelect, onStatus,
+  pubs, selectedId, onSelect, onStatus, navEnabled = true,
 }: {
+  navEnabled?: boolean;
   pubs: Publication[];
   selectedId: string | null;
   onSelect: (id: string) => void;
   onStatus: (id: string, s: OutreachStatus) => void;
 }) {
+  useEffect(() => {
+    if (!navEnabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
+      const rows = [...document.querySelectorAll<HTMLElement>("tbody tr[data-row]")];
+      if (!rows.length) return;
+      e.preventDefault();
+      const cur = rows.findIndex((r) => r === document.activeElement || r.contains(document.activeElement));
+      const next = e.key === "ArrowDown" ? Math.min(cur + 1, rows.length - 1) : Math.max(cur < 0 ? 0 : cur - 1, 0);
+      rows[next].focus();
+      rows[next].scrollIntoView({ block: "nearest" });
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navEnabled]);
+
   if (!pubs.length) {
     return <div className="rounded-xl border border-hairline bg-surface p-10 text-center text-sm text-ink2">No publications match these filters.</div>;
   }
@@ -89,6 +110,7 @@ export function OutreachTable({
             return (
               <tr
                 key={p.id}
+                data-row
                 tabIndex={0}
                 onClick={() => onSelect(p.id)}
                 onKeyDown={(e) => {
@@ -113,6 +135,7 @@ export function OutreachTable({
                         <span className="text-[10px] font-semibold tabular-nums text-brand" title="AI Impact Score: missing brand 40, verified contact 30, clear route 20, rivals cited 10">Impact {impactScore(p)}</span>
                       </div>
                       <div className="text-[11px] text-ink2">{p.domain}</div>
+                      <div className={cn("mt-0.5 text-[10px] font-medium", freshness(p).kind === "stale" ? "text-amber-700" : "text-ink2")}>{freshness(p).label}</div>
                       <a
                         href={p.articleUrl}
                         target="_blank"

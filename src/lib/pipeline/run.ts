@@ -35,12 +35,12 @@ export async function ingestUrl(rawUrl: string, brand: Brand, store: Store, emit
       competitorsMentioned: pub.competitorsMentioned, article: scrape.markdown,
     });
     Object.assign(pub, g.analysis);
-    pub.articleAnatomy = { ...pub.articleAnatomy, scrapeMethod: scrape.scrapeMethod };
+    pub.articleAnatomy = { ...pub.articleAnatomy, scrapeMethod: scrape.scrapeMethod, publishedAt: scrape.publishedAt };
     for (const persona of PERSONAS) {
       pub.assets[persona] = { id: `${pub.id}_${persona}`, publicationId: pub.id, personaMode: persona, ...g.assets[persona], updatedAt: new Date().toISOString() };
     }
   } catch (e) {
-    pub.articleAnatomy = { ...pub.articleAnatomy, scrapeMethod: scrape.scrapeMethod };
+    pub.articleAnatomy = { ...pub.articleAnatomy, scrapeMethod: scrape.scrapeMethod, publishedAt: scrape.publishedAt };
     warnings.push(`Gemini step skipped (${(e as Error).message}); saved with template drafts.`);
     for (const persona of PERSONAS) {
       pub.assets[persona] = { id: `${pub.id}_${persona}`, publicationId: pub.id, personaMode: persona, ...generateAsset(brand, pub, persona, 0), updatedAt: new Date().toISOString() };

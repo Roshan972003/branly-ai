@@ -6,6 +6,7 @@ import { FAST_MODEL, withTimeout } from "./gemini";
 export interface Scrape {
   scrapeMethod: NonNullable<import("@/lib/types").ArticleAnatomy["scrapeMethod"]>;
   title: string;
+  publishedAt: string | null;
   markdown: string; // first 6,000 + last 2,000 chars
   author: string | null;
   authorEvidence: string | null;
@@ -34,7 +35,7 @@ export async function jina(url: string, ms = 6_000): Promise<string> {
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 /** Tier 2: plain fetch, HTML flattened to markdown-ish text (links kept as [text](url)). */
-async function directFetch(url: string): Promise<string> {
+export async function directFetch(url: string): Promise<string> {
   const res = await fetch(url, { headers: { "User-Agent": CHROME, Accept: "text/html" }, signal: AbortSignal.timeout(4_000) });
   if (!res.ok) throw new Error(`Direct fetch failed (${res.status})`);
   const html = await res.text();
@@ -105,6 +106,7 @@ export async function scrapePage(url: string, brand: Brand): Promise<Scrape> {
   return {
     scrapeMethod,
     title,
+    publishedAt: full.match(/^Published Time:\s*(\S+)/m)?.[1] ?? null,
     markdown: trim(full),
     author: by?.[1] ?? null,
     authorEvidence: by ? by[0].trim().slice(0, 160) : null,
