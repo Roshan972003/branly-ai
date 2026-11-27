@@ -5,6 +5,7 @@ import type { AssetFields, Brand, OutreachStatus, PersonaMode, Publication, Snap
 import { routeGroup } from "@/lib/utils";
 import { TopBar } from "./TopBar";
 import { KpiStrip } from "./KpiStrip";
+import { VisibilityPanel } from "./VisibilityPanel";
 import { FilterBar, type Filters } from "./FilterBar";
 import { OutreachTable } from "./OutreachTable";
 import { Drawer } from "./drawer/Drawer";
@@ -149,6 +150,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
             Running on the local fallback store (no <code className="rounded bg-black/[0.05] px-1">DATABASE_URL</code>). Seed contacts and evidence are illustrative demo data. Use “Ingest Cited URLs” to add real articles.
           </p>
         )}
+        <VisibilityPanel brand={brand} />
         <KpiStrip brand={brand} pubs={brandPubs} persona={persona} />
         <FilterBar filters={filters} onChange={setFilters} total={brandPubs.length} shown={visible.length} />
         <OutreachTable pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />

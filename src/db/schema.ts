@@ -7,6 +7,7 @@ import {
   STATUSES,
   VERIFICATIONS,
   type ArticleAnatomy,
+  type Visibility,
 } from "@/lib/types";
 
 export const brands = pgTable("brands", {
@@ -17,6 +18,7 @@ export const brands = pgTable("brands", {
   competitors: jsonb("competitors").$type<string[]>().notNull().default([]),
   valueProps: jsonb("value_props").$type<string[]>().notNull().default([]),
   voiceGuide: text("voice_guide").notNull().default(""),
+  visibility: jsonb("visibility").$type<Visibility | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

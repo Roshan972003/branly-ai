@@ -29,6 +29,19 @@ export type RoleCategory = (typeof ROLES)[number];
 export type VerificationStatus = (typeof VERIFICATIONS)[number];
 export type PersonaMode = (typeof PERSONAS)[number];
 
+export const DIAGNOSES = ["Missing from answer", "Named last", "Outdated price"] as const;
+export interface Visibility {
+  question: string;
+  diagnosis: (typeof DIAGNOSES)[number];
+  visibilityPct: number;
+  leader: string;
+  leaderPct: number;
+  avgRank: number;
+  sentiment: number;
+  /** Share of tracked answers naming each brand (the active brand and its rivals). */
+  shares: { name: string; pct: number }[];
+}
+
 export interface Brand {
   id: string;
   name: string;
@@ -37,6 +50,7 @@ export interface Brand {
   competitors: string[];
   valueProps: string[];
   voiceGuide: string;
+  visibility?: Visibility | null;
   createdAt: string;
 }
 

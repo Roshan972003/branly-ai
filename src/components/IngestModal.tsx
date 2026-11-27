@@ -16,7 +16,7 @@ interface Row { step: Step; message?: string }
 
 const SAMPLE = [
   "https://www.gqindia.com/content/best-running-shoes-for-men",
-  "https://www.mensxp.com/fashion/footwear/151652-best-running-shoes-for-men-in-india.html",
+  "https://www.mensxp.com/fashion/shoes/179708-must-have-stylish-sneakers-that-go-with-every-outfit.html",
   "https://www.gearpatrol.com/fitness/a406875/best-running-shoes/",
 ].join("\n");
 

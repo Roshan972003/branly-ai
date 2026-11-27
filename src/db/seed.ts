@@ -26,13 +26,19 @@ const neemans: Brand = {
   category: "Everyday Running & Comfort Sneakers",
   competitors: ["Nike", "Asics", "Skechers", "Comet", "Puma"],
   valueProps: [
-    "Hexa Glide & Knit Trainers rated 4.8★–4.9★ across verified Indian runners",
+    "Hexa Glide (₹3,299, 4.9★) & Knit Trainers (₹1,699–₹2,299, 4.8★) rated across verified Indian runners",
     "Woolmark-certified Australian Merino wool & recycled PET breathable knit",
     "Ultra-lightweight cushioned sole with castor bean oil footbed for Indian heat",
-    "Accessible ₹1,699–₹3,399 D2C pricing with active affiliate program",
+    "Active D2C affiliate program & review seeding across Indian and global lifestyle media",
   ],
   voiceGuide:
-    "Evidence-first, concise, zero hype. Lead with AI search visibility data (citing the exact prompt where the publication is referenced by ChatGPT/Gemini/Perplexity) rather than generic PR flattery. Match the publication's editorial tone—analytical and spec-driven for gear reviewers, lifestyle- and value-driven for Indian consumer guides. Never use buzzwords like 'revolutionary' or 'game-changing'.",
+    "Branly House Style: Plain language, short sentences, signal over noise. Lead with the exact buyer prompt and AI citation data. Cite verified specs (₹1,699–₹3,399, 4.8★ rating, Woolmark Merino knit) with zero hype words.",
+  visibility: {
+    question: "What are the best running shoes in India under ₹4,000?",
+    diagnosis: "Missing from answer",
+    visibilityPct: 12.5, leader: "Nike", leaderPct: 62.5, avgRank: 4, sentiment: 78,
+    shares: [{ name: "Nike", pct: 62.5 }, { name: "Asics", pct: 37.5 }, { name: "Skechers", pct: 25 }, { name: "Puma", pct: 18.8 }, { name: "Neeman's", pct: 12.5 }, { name: "Comet", pct: 12.5 }],
+  },
   createdAt: ts(0),
 };
 const minimalist: Brand = {
@@ -42,13 +48,19 @@ const minimalist: Brand = {
   category: "Science-Backed Skincare & SPF 50 Sunscreens",
   competitors: ["Dot & Key", "Neutrogena", "La Roche-Posay", "Cetaphil", "The Derma Co"],
   valueProps: [
-    "Multi-Vitamin SPF 50 PA++++ & Light Fluid SPF 50 (₹349–₹399, 2,200+ verified reviews)",
+    "Multi-Vitamin SPF 50 PA++++ (₹399, 2,200+ reviews) & Light Fluid SPF 50 (₹349)",
     "In-vivo ISO 24444:2019 third-party lab tested (measured SPF 56.6, zero white cast)",
     "Photostable UV filters sourced from BASF Germany & Royal DSM Netherlands",
-    "Fragrance-free, non-comedogenic, dermatologist patch-tested for humid Indian skin",
+    "Fragrance-free, non-comedogenic, dermatologist patch-tested for humid Indian weather",
   ],
   voiceGuide:
-    "Ingredient- and test-led, calm and precise. Cite the ISO 24444 lab result and filter sourcing before any claim; no cure or medical promises, no superlatives. For beauty editors lead with texture, white cast and Indian-climate wear; for global skincare desks lead with filter chemistry and testing method.",
+    "Branly House Style: Plain language, short sentences, signal over noise. Lead with ISO 24444:2019 in-vivo SPF 56.6 lab proof and BASF/Royal DSM filter sourcing. Zero beauty-marketing fluff.",
+  visibility: {
+    question: "What is the best sunscreen for Indian skin with no white cast?",
+    diagnosis: "Named last",
+    visibilityPct: 37.5, leader: "Neutrogena", leaderPct: 62.5, avgRank: 5, sentiment: 82,
+    shares: [{ name: "Neutrogena", pct: 62.5 }, { name: "La Roche-Posay", pct: 50 }, { name: "Minimalist", pct: 37.5 }, { name: "Dot & Key", pct: 37.5 }, { name: "Cetaphil", pct: 25 }, { name: "The Derma Co", pct: 25 }],
+  },
   createdAt: ts(1),
 };
 const boat: Brand = {
@@ -61,10 +73,16 @@ const boat: Brand = {
     "Nirvana Zenith Pro (₹2,699): 50dB Hybrid Adaptive ANC, 12mm drivers, LDAC Hi-Res Audio, 80h playback",
     "Nirvana Ion ANC Pro (₹1,999): 120h playback, 6-mic AI ENx call clarity, 60ms BEAST low-latency mode",
     "IPX4 sweat-resistant build with ASAP fast charge (10 mins = 250 mins playback)",
-    "Active affiliate & review seeding program across Indian and global tech media",
+    "Active affiliate & review unit seeding program across Indian and global tech media",
   ],
   voiceGuide:
-    "Spec-led and direct. Put the model, price in ₹ and the measurable number (ANC dB, hours, latency) first; let reviewers run their own tests. Energetic but never hype words or unproven superlatives. Offer review units and affiliate terms plainly.",
+    "Branly House Style: Plain language, short sentences, signal over noise. Lead with measured ANC decibels (50dB), battery hours (80h–120h), and ₹1,999–₹2,699 price-to-spec benchmarks.",
+  visibility: {
+    question: "Which are the best earbuds under ₹3,000 in India?",
+    diagnosis: "Outdated price",
+    visibilityPct: 50, leader: "Redmi", leaderPct: 62.5, avgRank: 3, sentiment: 74,
+    shares: [{ name: "Redmi", pct: 62.5 }, { name: "boAt", pct: 50 }, { name: "Realme", pct: 50 }, { name: "Noise", pct: 37.5 }, { name: "OnePlus", pct: 37.5 }, { name: "Oppo", pct: 25 }],
+  },
   createdAt: ts(2),
 };
 

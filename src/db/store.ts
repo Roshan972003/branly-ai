@@ -124,10 +124,11 @@ function localStore(): Store {
 /* ─────────────────────────────── Neon Postgres ───────────────────────────── */
 
 const DDL = [
+  `ALTER TABLE IF EXISTS brands ADD COLUMN IF NOT EXISTS visibility jsonb`,
   `CREATE TABLE IF NOT EXISTS brands (
     id text PRIMARY KEY, name text NOT NULL, domain text NOT NULL, category text NOT NULL,
     competitors jsonb NOT NULL DEFAULT '[]', value_props jsonb NOT NULL DEFAULT '[]',
-    voice_guide text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now())`,
+    voice_guide text NOT NULL DEFAULT '', visibility jsonb, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS publications (
     id text PRIMARY KEY, brand_id text NOT NULL REFERENCES brands(id), domain text NOT NULL, name text NOT NULL,
     region text NOT NULL, article_title text NOT NULL, article_url text NOT NULL,
