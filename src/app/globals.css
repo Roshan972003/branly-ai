@@ -1,39 +1,103 @@
 @import "tailwindcss";
 
-@theme {
-  --color-canvas: #f5f5f7;
-  --color-surface: #ffffff;
-  --color-ink: #1d1d1f;
-  --color-ink2: #6e6e73;
-  --color-brand: #0071e3;
-  --color-brand-hover: #0077ed;
-  --color-hairline: rgba(0, 0, 0, 0.08);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Helvetica Neue", Arial, sans-serif;
+/* Obsidian (dark, default) and Porcelain (light). Values are swapped by [data-theme]. */
+:root,
+:root[data-theme="light"] {
+  --c-canvas: #f7f7f5;
+  --c-surface: #ffffff;
+  --c-raised: #f1f1ee;
+  --c-ink: #0f172a;
+  --c-ink2: #566074;
+  --c-brand: #4338ca;
+  --c-brand-solid: #4f46e5;
+  --c-brand-hover: #4338ca;
+  --c-hairline: rgba(15, 23, 42, 0.08);
+  --c-tint: rgba(15, 23, 42, 0.05);
+  --c-glow: radial-gradient(900px 380px at 50% -120px, rgba(99, 102, 241, 0.09), transparent 70%);
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --c-canvas: #090a0f;
+  --c-surface: #11131a;
+  --c-raised: #161922;
+  --c-ink: #f8fafc;
+  --c-ink2: #94a3b8;
+  --c-brand: #a5b4fc;
+  --c-brand-solid: #4f46e5;
+  --c-brand-hover: #6366f1;
+  --c-hairline: rgba(255, 255, 255, 0.08);
+  --c-tint: rgba(255, 255, 255, 0.06);
+  --c-glow: radial-gradient(900px 420px at 30% -140px, rgba(99, 102, 241, 0.22), transparent 70%), radial-gradient(700px 360px at 85% -160px, rgba(16, 185, 129, 0.13), transparent 70%);
+  color-scheme: dark;
 }
 
-:root {
-  color-scheme: light;
+@theme inline {
+  --color-canvas: var(--c-canvas);
+  --color-surface: var(--c-surface);
+  --color-raised: var(--c-raised);
+  --color-ink: var(--c-ink);
+  --color-ink2: var(--c-ink2);
+  --color-brand: var(--c-brand);
+  --color-brand-solid: var(--c-brand-solid);
+  --color-brand-hover: var(--c-brand-hover);
+  --color-hairline: var(--c-hairline);
+  --color-tint: var(--c-tint);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-prose: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  background: var(--color-canvas);
-  color: var(--color-ink);
+  background: var(--c-canvas);
+  background-image: var(--c-glow);
+  background-repeat: no-repeat;
+  background-attachment: scroll;
+  color: var(--c-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+textarea, .font-prose { font-family: var(--font-prose); }
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 
-@keyframes slide-in {
-  from { transform: translateX(24px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
-@keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-@keyframes pop-in {
-  from { transform: scale(0.98) translateY(6px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
+:focus-visible { outline: 2px solid var(--c-brand); outline-offset: 2px; }
+::selection { background: rgba(99, 102, 241, 0.35); }
+
+/* Dark-mode mapping for the tinted utility classes used across components. */
+:root[data-theme="dark"] .bg-white { background-color: var(--c-surface); }
+:root[data-theme="dark"] .bg-white\/80 { background-color: rgba(9, 10, 15, 0.8); }
+:root[data-theme="dark"] .bg-white\/60 { background-color: rgba(255, 255, 255, 0.03); }
+:root[data-theme="dark"] .bg-black\/\[0\.02\],
+:root[data-theme="dark"] .bg-black\/\[0\.03\],
+:root[data-theme="dark"] .bg-black\/\[0\.04\],
+:root[data-theme="dark"] .bg-black\/\[0\.05\],
+:root[data-theme="dark"] .bg-black\/\[0\.06\] { background-color: var(--c-tint); }
+:root[data-theme="dark"] .hover\:bg-black\/\[0\.02\]:hover,
+:root[data-theme="dark"] .hover\:bg-black\/\[0\.03\]:hover,
+:root[data-theme="dark"] .hover\:bg-black\/\[0\.04\]:hover,
+:root[data-theme="dark"] .hover\:bg-black\/\[0\.05\]:hover,
+:root[data-theme="dark"] .hover\:bg-black\/\[0\.06\]:hover,
+:root[data-theme="dark"] .hover\:bg-black\/10:hover { background-color: rgba(255, 255, 255, 0.09); }
+:root[data-theme="dark"] .bg-emerald-50,
+:root[data-theme="dark"] .bg-emerald-50\/70 { background-color: rgba(16, 185, 129, 0.13); }
+:root[data-theme="dark"] .bg-sky-50,
+:root[data-theme="dark"] .bg-sky-50\/60 { background-color: rgba(6, 182, 212, 0.13); }
+:root[data-theme="dark"] .bg-amber-50 { background-color: rgba(245, 158, 11, 0.13); }
+:root[data-theme="dark"] .bg-red-50 { background-color: rgba(239, 68, 68, 0.14); }
+:root[data-theme="dark"] .bg-orange-50 { background-color: rgba(249, 115, 22, 0.14); }
+:root[data-theme="dark"] .bg-indigo-50 { background-color: rgba(139, 92, 246, 0.16); }
+:root[data-theme="dark"] .text-emerald-700, :root[data-theme="dark"] .text-emerald-800, :root[data-theme="dark"] .text-emerald-600 { color: #34d399; }
+:root[data-theme="dark"] .text-sky-700 { color: #22d3ee; }
+:root[data-theme="dark"] .text-amber-700, :root[data-theme="dark"] .text-amber-800, :root[data-theme="dark"] .text-amber-900, :root[data-theme="dark"] .text-amber-600 { color: #fbbf24; }
+:root[data-theme="dark"] .text-red-600, :root[data-theme="dark"] .text-red-700 { color: #f87171; }
+:root[data-theme="dark"] .text-orange-700, :root[data-theme="dark"] .text-orange-800 { color: #fb923c; }
+:root[data-theme="dark"] .text-indigo-700 { color: #a78bfa; }
+:root[data-theme="dark"] .border-amber-300\/60 { border-color: rgba(245, 158, 11, 0.35); }
+:root[data-theme="dark"] .bg-slate-400 { background-color: #64748b; }
+
+@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { transform: scale(0.98) translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
 .anim-slide { animation: slide-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .anim-fade { animation: fade-in 0.18s ease-out; }
 .anim-pop { animation: pop-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1); }

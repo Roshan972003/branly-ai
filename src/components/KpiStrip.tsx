@@ -14,7 +14,7 @@ function Card({ label, children, foot }: { label: string; children: React.ReactN
 }
 
 const Num = ({ children }: { children: React.ReactNode }) => (
-  <span className="text-[26px] font-semibold leading-none tabular-nums tracking-tight">{children}</span>
+  <span className="num text-[26px] font-semibold leading-none tabular-nums tracking-tight">{children}</span>
 );
 
 export function KpiStrip({ brand, pubs, persona }: { brand: Brand; pubs: Publication[]; persona: PersonaMode }) {

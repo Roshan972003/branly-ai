@@ -46,9 +46,9 @@ export function Button({
     <button
       {...props}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]",
-        variant === "primary" && "bg-brand text-white hover:bg-brand-hover",
+        variant === "primary" && "bg-brand-solid text-white hover:bg-brand-hover",
         variant === "secondary" && "border border-hairline bg-surface text-ink hover:bg-black/[0.03]",
         variant === "ghost" && "text-ink2 hover:bg-black/[0.05] hover:text-ink",
         className,
@@ -104,8 +104,8 @@ export function Segmented<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "rounded-md px-3 py-1 text-[13px] font-medium transition-all focus-visible:outline-2 focus-visible:outline-brand",
-            value === o.value ? "bg-surface text-ink shadow-[0_1px_2px_rgba(0,0,0,0.12)]" : "text-ink2 hover:text-ink",
+            "rounded-md px-3 py-1 text-[13px] font-medium transition-all focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none",
+            value === o.value ? "bg-raised text-ink shadow-[0_1px_2px_rgba(0,0,0,0.25)]" : "text-ink2 hover:text-ink",
           )}
         >
           {o.label}
@@ -138,7 +138,7 @@ export function Modal({ title, subtitle, onClose, children, wide }: { title: str
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={cn("anim-pop relative w-full rounded-2xl border border-hairline bg-surface shadow-[0_24px_60px_rgba(0,0,0,0.18)]", wide ? "max-w-3xl" : "max-w-xl")}
+        className={cn("anim-pop relative w-full rounded-2xl border border-hairline bg-surface shadow-[0_24px_60px_rgba(0,0,0,0.35)]", wide ? "max-w-3xl" : "max-w-xl")}
       >
         <header className="flex items-start justify-between gap-4 border-b border-hairline px-5 py-4">
           <div>
@@ -156,7 +156,7 @@ export function Modal({ title, subtitle, onClose, children, wide }: { title: str
 }
 
 export const inputCls =
-  "w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-ink2/60 focus:border-brand focus:outline-2 focus:outline-brand/20";
+  "w-full rounded-lg border border-hairline bg-surface px-3 py-2 text-[13px] text-ink placeholder:text-ink2/60 focus:border-brand focus:ring-2 focus:ring-brand/30 focus:outline-none";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (

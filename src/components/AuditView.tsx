@@ -3,9 +3,9 @@
 import { ExternalLink } from "lucide-react";
 import type { Brand, Publication } from "@/lib/types";
 import { isSeedId } from "@/lib/utils";
-import { Badge, Modal, VERIFY_TONE } from "./ui";
+import { Badge, VERIFY_TONE } from "./ui";
 
-export function AuditModal({ pubs, brand, onClose }: { pubs: Publication[]; brand: Brand; onClose: () => void }) {
+export function AuditView({ pubs, brand }: { pubs: Publication[]; brand: Brand }) {
   const contacts = pubs.flatMap((p) => p.contacts);
   const n = (s: string) => contacts.filter((c) => c.verificationStatus === s).length;
   const withEvidence = contacts.filter((c) => c.provenanceUrl && c.provenanceSnippet).length;
@@ -25,7 +25,9 @@ export function AuditModal({ pubs, brand, onClose }: { pubs: Publication[]; bran
   ];
 
   return (
-    <Modal wide title="Verification & Accuracy Report" subtitle={`${brand.name}: contacts, listing criteria and provenance`} onClose={onClose}>
+    <div>
+      <h1 className="text-xl font-semibold tracking-tight">Accuracy &amp; Provenance Audit</h1>
+      <p className="mb-4 mt-0.5 text-[13px] text-ink2">{brand.name}: contacts, listing criteria and provenance</p>
       {demo && (
         <p className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           Seeded rows are illustrative demo data: names, emails and evidence quotes are examples, not checked against the live sites. Re-verify before sending anything.
@@ -70,6 +72,6 @@ export function AuditModal({ pubs, brand, onClose }: { pubs: Publication[]; bran
           </section>
         ))}
       </div>
-    </Modal>
+    </div>
   );
 }

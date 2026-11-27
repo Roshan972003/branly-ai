@@ -6,16 +6,18 @@ import { advanceStatus, impactScore, routeGroup, sortPubs } from "@/lib/utils";
 import type { Stage } from "./drawer/GmailButton";
 import { TopBar } from "./TopBar";
 import { KpiStrip } from "./KpiStrip";
-import { VisibilityPanel } from "./VisibilityPanel";
+import { InsightsView } from "./InsightsView";
+import { DraftingStudio } from "./DraftingStudio";
+import { Rail, VIEWS, type View } from "./Rail";
 import { FilterBar, type Filters } from "./FilterBar";
 import { OutreachTable } from "./OutreachTable";
 import { Drawer } from "./drawer/Drawer";
 import { BrandModal } from "./BrandModal";
 import { IngestModal } from "./IngestModal";
-import { AuditModal } from "./AuditModal";
+import { AuditView } from "./AuditView";
 import { CommandPalette, type Action } from "./CommandPalette";
 
-type Modal = "brand" | "newbrand" | "ingest" | "audit" | null;
+type Modal = "brand" | "newbrand" | "ingest" | null;
 type BrandFields = Pick<Brand, "name" | "domain" | "category" | "competitors" | "valueProps" | "voiceGuide">;
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -37,6 +39,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const [modal, setModal] = useState<Modal>(null);
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
+  const [view, setView] = useState<View>("matrix");
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -177,62 +180,82 @@ export function Workspace({ initial }: { initial: Snapshot }) {
     { id: "f-gl", group: "Filter", label: "International", run: () => setFilters((f) => ({ ...f, region: "GLOBAL" })) },
     { id: "f-hi", group: "Filter", label: "High Impact 85+", run: () => setFilters((f) => ({ ...f, minImpact: 85 })) },
     { id: "o-ingest", group: "Open", label: "Ingest Cited URLs", run: () => setModal("ingest") },
-    { id: "o-audit", group: "Open", label: "Accuracy Audit", run: () => setModal("audit") },
+    ...VIEWS.map((v) => ({ id: `v-${v.id}`, group: "Go to", label: v.label, run: () => setView(v.id) })),
     { id: "e-csv", group: "Export", label: "CSV", run: () => download(`/api/export?persona=${persona}&brandId=${brand.id}`) },
     { id: "e-pb", group: "Export", label: "Campaign Playbook", run: () => download(`/api/playbook?persona=${persona}&brandId=${brand.id}`) },
   ];
 
-  return (
-    <div className="min-h-screen">
-      <TopBar
-        brands={brands}
-        brand={brand}
-        onSwitch={switchBrand}
-        onAddBrand={() => setModal("newbrand")}
-        persona={persona}
-        onPersona={setPersona}
-        onBrand={() => setModal("brand")}
-        onIngest={() => setModal("ingest")}
-        onAudit={() => setModal("audit")}
-        exportHref={`/api/export?persona=${persona}&brandId=${brand.id}`}
-        playbookHref={`/api/playbook?persona=${persona}&brandId=${brand.id}`}
-        onPalette={() => setPalette(true)}
-      />
-      <main className="mx-auto max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
-        {error && (
-          <div role="alert" className="mb-4 flex items-center justify-between rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
-            {error}
-            <button className="text-xs font-medium underline" onClick={() => setError(null)}>
-              Dismiss
-            </button>
-          </div>
-        )}
-        {initial.source === "local" && (
-          <p className="mb-3 text-[11px] text-ink2">
-            Running on the local fallback store (no <code className="rounded bg-black/[0.05] px-1">DATABASE_URL</code>). Seed contacts and evidence are illustrative demo data. Use “Ingest Cited URLs” to add real articles.
-          </p>
-        )}
-        <VisibilityPanel brand={brand} pubs={brandPubs} />
-        <KpiStrip brand={brand} pubs={brandPubs} persona={persona} />
-        <FilterBar filters={filters} onChange={setFilters} total={brandPubs.length} shown={visible.length} />
-        <OutreachTable navEnabled={!selectedId && !modal && !palette} pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
-      </main>
+  const bench = (p: Publication) => ({
+    brand,
+    persona,
+    onSent: (stage: Stage, how: "gmail" | "fallback") => markSent(p.id, stage, how),
+    onVerify: () => verify(p.id),
+    onSave: (f: AssetFields) => saveAsset(p.id, f),
+    onRegenerate: (angle: number, note?: string) => regenerate(p.id, angle, note),
+  });
 
-      {selected && (
-        <Drawer
-          pub={selected}
+  return (
+    <div className="flex min-h-screen">
+      <Rail view={view} onView={(v) => { setView(v); if (v !== "matrix") closeDrawer(); }} />
+      <div className="min-w-0 flex-1 pb-16 md:pb-0">
+        <TopBar
+          brands={brands}
           brand={brand}
+          onSwitch={switchBrand}
+          onAddBrand={() => setModal("newbrand")}
           persona={persona}
-          onClose={closeDrawer}
-          onSent={(stage, how) => markSent(selected.id, stage, how)}
-          onVerify={() => verify(selected.id)}
-          onSave={(f) => saveAsset(selected.id, f)}
-          onRegenerate={(angle, note) => regenerate(selected.id, angle, note)}
+          onPersona={setPersona}
+          onBrand={() => setModal("brand")}
+          onIngest={() => setModal("ingest")}
+          playbookHref={`/api/playbook?persona=${persona}&brandId=${brand.id}`}
+          onPalette={() => setPalette(true)}
         />
+        <main className="mx-auto max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
+          {error && (
+            <div role="alert" className="mb-4 flex items-center justify-between rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+              {error}
+              <button className="text-xs font-medium underline" onClick={() => setError(null)}>Dismiss</button>
+            </div>
+          )}
+          {initial.source === "local" && (
+            <p className="mb-3 text-[11px] text-ink2">
+              Running on the local fallback store (no <code className="rounded bg-tint px-1">DATABASE_URL</code>). Seed contacts and evidence are illustrative demo data. Use “Ingest URLs” to add real articles.
+            </p>
+          )}
+          {view === "matrix" && (
+            <>
+              {brand.visibility && (
+                <button onClick={() => setView("insights")} className="mb-3 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-hairline bg-surface px-4 py-2.5 text-left text-[13px] transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-ink2">Buyer question</span>
+                  <span className="font-medium">“{brand.visibility.question}”</span>
+                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{brand.visibility.diagnosis}</span>
+                  <span className="ml-auto text-xs text-brand">AI Visibility &amp; Insights →</span>
+                </button>
+              )}
+              <KpiStrip brand={brand} pubs={brandPubs} persona={persona} />
+              <FilterBar filters={filters} onChange={setFilters} total={brandPubs.length} shown={visible.length} />
+              <OutreachTable navEnabled={!selectedId && !modal && !palette} pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
+            </>
+          )}
+          {view === "insights" && <InsightsView brand={brand} pubs={brandPubs} />}
+          {view === "audit" && <AuditView pubs={brandPubs} brand={brand} />}
+          {view === "studio" && (
+            <DraftingStudio
+              pubs={visible}
+              selectedId={selectedId}
+              onSelect={setSelectedId}
+              {...(selected ?? visible[0] ? bench((selected ?? visible[0])!) : { brand, persona, onSent: () => {}, onVerify: async () => ({ listed: false, message: "" }), onSave: async () => {}, onRegenerate: async () => ({ engine: "", angle: "" }) })}
+            />
+          )}
+        </main>
+      </div>
+
+      {view === "matrix" && selected && (
+        <Drawer {...bench(selected)} pub={selected} onClose={closeDrawer} onExpand={() => setView("studio")} />
       )}
       {palette && <CommandPalette actions={actions} onClose={() => setPalette(false)} />}
       {toast && (
-        <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-white shadow-lg">
+        <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-canvas shadow-lg">
           {toast}
         </div>
       )}
@@ -246,7 +269,6 @@ export function Workspace({ initial }: { initial: Snapshot }) {
         />
       )}
       {modal === "ingest" && <IngestModal brandId={brand.id} onClose={closeModal} onDone={refresh} />}
-      {modal === "audit" && <AuditModal pubs={brandPubs} brand={brand} onClose={closeModal} />}
     </div>
   );
 }

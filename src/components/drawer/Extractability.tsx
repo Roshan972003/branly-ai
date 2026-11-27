@@ -11,7 +11,7 @@ export function Extractability({ blurb, pub, brand }: { blurb: string; pub: Publ
     <div className="mt-2 rounded-lg border border-hairline bg-white/60 p-2.5" aria-live="polite">
       <div className="flex items-baseline justify-between">
         <span className="text-[11px] font-medium uppercase tracking-wide text-ink2">LLM extractability</span>
-        <span className={cn("text-lg font-semibold tabular-nums", tone)}>{score}<span className="text-[11px] font-normal text-ink2">/100</span></span>
+        <span className={cn("text-lg font-semibold tabular-nums num", tone)}>{score}<span className="text-[11px] font-normal text-ink2">/100</span></span>
       </div>
       <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-black/[0.06]">
         <div className={cn("h-full rounded-full", score >= 75 ? "bg-emerald-500" : score >= 50 ? "bg-amber-500" : "bg-red-500")} style={{ width: `${score}%` }} />

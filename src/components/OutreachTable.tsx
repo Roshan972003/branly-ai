@@ -132,7 +132,7 @@ export function OutreachTable({
                         <span className="text-[13px] font-semibold">{p.name}</span>
                         <Badge>{p.region}</Badge>
                         {p.brandMentioned && <Badge tone="emerald">Listed</Badge>}
-                        <span className="text-[10px] font-semibold tabular-nums text-brand" title="AI Impact Score: missing brand 40, verified contact 30, clear route 20, rivals cited 10">Impact {impactScore(p)}</span>
+                        <span className="num text-[10px] font-semibold tabular-nums text-brand" title="AI Impact Score: missing brand 40, verified contact 30, clear route 20, rivals cited 10">Impact {impactScore(p)}</span>
                       </div>
                       <div className="text-[11px] text-ink2">{p.domain}</div>
                       <div className={cn("mt-0.5 text-[10px] font-medium", freshness(p).kind === "stale" ? "text-amber-700" : "text-ink2")}>{freshness(p).label}</div>

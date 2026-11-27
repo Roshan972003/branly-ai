@@ -17,7 +17,7 @@ export interface Filters {
 export function FilterBar({ filters, onChange, total, shown }: { filters: Filters; onChange: (f: Filters) => void; total: number; shown: number }) {
   const set = <K extends keyof Filters>(k: K, v: Filters[K]) => onChange({ ...filters, [k]: v });
   return (
-    <div className="mb-3 mt-5 flex flex-wrap items-center gap-2 lg:flex-nowrap">
+    <div className="mb-3 mt-5 flex flex-wrap items-center gap-2 2xl:flex-nowrap">
       <div className="relative min-w-[180px] flex-1 sm:max-w-[240px]">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-ink2" />
         <input

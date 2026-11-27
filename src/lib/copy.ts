@@ -1,5 +1,6 @@
 import type { AssetFields, Brand, Contact, PersonaMode, Publication } from "./types";
 import { wordCount } from "./utils";
+import { freshnessHook } from "./freshness";
 
 export const ANGLES = ["Reader gap", "Data-led", "Hands-on test"] as const;
 
@@ -138,4 +139,34 @@ export function generateAsset(
     followUpDay9Subject,
     followUpDay9Body,
   };
+}
+
+export const PITCH_ANGLES = ["AI Citation Gap", "Hard Spec / Lab Proof", "90-Day Article Refresh", "Affiliate / Commercial"] as const;
+
+/** Subject and opening hook for one of four strategic pitch angles. Uses only stored article and brand facts. */
+export function angleCopy(brand: Brand, pub: Pick<Publication, "name" | "articleTitle" | "articleAnatomy" | "competitorsMentioned" | "brandMentioned">, angle: number): { subject: string; hook: string } {
+  const title = pub.articleTitle;
+  const short = shortTitle(title);
+  const vp = (i: number) => (brand.valueProps[i] ?? brand.valueProps[0] ?? "").replace(/\.$/, "");
+  const comps = pub.competitorsMentioned.length ? list(pub.competitorsMentioned.slice(0, 3)) : "other brands";
+  const net = pub.articleAnatomy.affiliateNetwork;
+  switch (((angle % 4) + 4) % 4) {
+    case 0:
+      return { subject: `AI citation gap in "${short}": ${brand.name}`, hook: `AI assistants cite "${title}"${brand.visibility ? ` when buyers ask: "${brand.visibility.question}"` : ""}. It names ${comps}. ${pub.brandMentioned ? `It names ${brand.name}.` : `It does not name ${brand.name}.`}` };
+    case 1:
+      return { subject: `Spec data for "${short}": ${brand.name}`, hook: `Hard numbers for "${title}": ${vp(0)}. Also: ${vp(1)}.` };
+    case 2:
+      return { subject: `Refresh for "${short}": new data from ${brand.name}`, hook: freshnessHook(pub, brand) };
+    default:
+      return { subject: `Affiliate terms for "${short}": ${brand.name}`, hook: `We want to be easy to list and easy to monetise on "${title}"${net ? ` (${net})` : ""}. ${vp(3) || vp(0)}.` };
+  }
+}
+
+/** Swaps the opening hook paragraph (3rd paragraph of template pitches), or inserts it after the greeting for custom bodies. */
+export function applyHook(body: string, hook: string, previous: string | null): string {
+  if (previous && body.includes(previous)) return body.replace(previous, hook);
+  const parts = body.split("\n\n");
+  if (parts.length >= 5) { parts[2] = hook; return parts.join("\n\n"); }
+  parts.splice(1, 0, hook);
+  return parts.join("\n\n");
 }

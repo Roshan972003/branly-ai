@@ -17,7 +17,7 @@ export function FollowUpTab({ pub, draft, set, commit, onSent }: { pub: Publicat
     <ol className="space-y-4">
       {STEPS.map((s, i) => (
         <li key={s.day} className="relative pl-7">
-          <span className="absolute left-0 top-1 grid size-5 place-items-center rounded-full bg-brand text-[10px] font-semibold text-white tabular-nums">{i + 1}</span>
+          <span className="absolute left-0 top-1 grid size-5 place-items-center rounded-full bg-brand-solid text-[10px] font-semibold text-white tabular-nums">{i + 1}</span>
           <div className="mb-1.5 text-[13px] font-semibold">
             {s.day} <span className="font-normal text-ink2">· {s.title}</span>
           </div>
