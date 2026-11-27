@@ -24,6 +24,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ error: "Could not fetch the live page. Try again shortly." }, { status: 502 });
     }
   }
+  if (text.trim().length < 300 || /^title:.*(404|not found|page unavailable)/im.test(text.slice(0, 300))) {
+    return NextResponse.json({ error: "The live page returned no readable article (404 or empty). Check the URL." }, { status: 502 });
+  }
   const hay = norm(text);
   const needles = [norm(brand.name), norm(brand.domain.replace(/^www\./, ""))];
   const hit = needles.map((n) => hay.indexOf(n)).filter((i) => i >= 0).sort((a, b) => a - b)[0];
