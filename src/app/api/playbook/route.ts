@@ -57,7 +57,7 @@ function toMarkdown(brand: Brand, pubs: Publication[], persona: PersonaMode) {
       return [`## ${w.title}`, `_${w.blurb}_`, "", ...(list.length ? list.map((p) => mdSection(p, persona)) : ["No articles in this wave.", ""])];
     }),
     "---",
-    "Contacts marked “Needs Manual LinkedIn” are unverified. No emails or phone numbers were invented.",
+    "Contacts marked “Likely Address (Unverified)” come from a pattern match or a third-party page, so check them before sending. Contacts marked “Needs Manual LinkedIn” have no public source. No emails or phone numbers were invented.",
     "",
   ].join("\n");
 }

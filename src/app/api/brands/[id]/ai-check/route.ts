@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI } from "@/lib/pipeline/genai";
 import { NextResponse } from "next/server";
 import { getStore } from "@/db/store";
 import { FAST_MODEL, withTimeout } from "@/lib/pipeline/gemini";

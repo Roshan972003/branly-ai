@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI } from "@/lib/pipeline/genai";
 import { z } from "zod";
 import type { BrandPatch } from "@/db/store";
 import { extractJson, looseBrandFacts } from "@/lib/json";

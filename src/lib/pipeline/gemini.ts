@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI } from "@/lib/pipeline/genai";
 import { z } from "zod";
 import { ROUTES, type ArticleAnatomy, type Brand, type RouteType } from "@/lib/types";
 import type { ResolvedContact } from "./contacts";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BarChart3, Code2, Compass, FileText, Gauge, Mail, MessageSquareReply, Plug, PenLine, Radar, ShieldCheck, Sparkles, Swords, Wallet, Zap } from "lucide-react";
+import { Activity, Bot, Target, BarChart3, Code2, Compass, FileText, Gauge, Mail, MessageSquareReply, Plug, PenLine, Radar, ShieldCheck, Sparkles, Swords, Wallet, Zap } from "lucide-react";
 import type { View } from "./Rail";
 
 export interface CapActions { integrations: () => void; view: (v: View) => void; discover: () => void; api: () => void; demo: () => void; playbook: () => void; agency: boolean }
@@ -8,6 +8,8 @@ export interface CapActions { integrations: () => void; view: (v: View) => void;
 /** Everything the tool does, one line each, with a button that jumps to it. */
 export function Capabilities({ a }: { a: CapActions }) {
   const cards: { icon: typeof Zap; title: string; text: string; cta: string; run: () => void }[] = [
+    { icon: Bot, title: "Personal assistants", text: "One for Branly across every brand, one for each brand. They answer only from your data, show the article behind each answer, and refuse anything else.", cta: "Ask the assistant", run: () => window.dispatchEvent(new CustomEvent("branly-chat", { detail: { scope: a.agency ? "branly" : "brand" } })) },
+    { icon: Target, title: "Shows where to start", text: "Every article plotted by priority against how reachable its contact is. The green corner is your first move.", cta: "Open the map", run: () => a.view("insights") },
     { icon: Compass, title: "Finds the articles AI cites", text: "Searches 'best of' lists for your category, skips junk pages, and checks each link is live.", cta: "Find articles", run: a.discover },
     { icon: Zap, title: "Asks AI right now", text: "Puts the shopper's question to Gemini with Google Search. Shows who it names and what it cites.", cta: "Open AI insights", run: () => a.view("insights") },
     { icon: Radar, title: "Maps who AI trusts", text: "A live diagram from AI engines to articles to your brand. Gaps show as dashed lines.", cta: "See the map", run: () => a.view("insights") },

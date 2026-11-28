@@ -1,4 +1,4 @@
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI } from "@/lib/pipeline/genai";
 import { after, NextResponse } from "next/server";
 import { sendEvent } from "@/lib/notify-server";
 import { z } from "zod";

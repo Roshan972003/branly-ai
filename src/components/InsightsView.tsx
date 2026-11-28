@@ -8,6 +8,7 @@ import { CitationConstellation } from "./CitationConstellation";
 import { MarketContext, ReadinessPill } from "./MarketContext";
 import { LiveCheckCard } from "./LiveCheckCard";
 import { PipelineFunnel } from "./PipelineFunnel";
+import { OpportunityMap } from "./OpportunityMap";
 
 const ENGINES = ["ChatGPT", "Gemini", "Perplexity", "Claude", "Google AI Overviews", "Google AI Mode", "Microsoft Copilot"];
 const DIAG_TONE = { "Missing from answer": "bg-red-50 text-red-700", "Named last": "bg-amber-50 text-amber-800", "Outdated price": "bg-orange-50 text-orange-800" } as const;
@@ -43,6 +44,9 @@ export function InsightsView({ brand, pubs, onOpen, onRefresh }: { brand: Brand;
       <MarketContext />
       <LiveCheckCard brand={brand} onRefresh={onRefresh} />
       <PipelineFunnel pubs={pubs} />
+      <Card title="Opportunity map: where to start">
+        <OpportunityMap pubs={pubs} onOpen={onOpen} />
+      </Card>
       <Card title="The articles AI trusts">
         <CitationConstellation brand={brand} pubs={pubs} onOpen={onOpen} />
       </Card>

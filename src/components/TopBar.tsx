@@ -47,7 +47,7 @@ function Menu({ label, icon, items, primary, iconOnly }: { label: string; icon: 
 }
 
 export function TopBar({
-  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onApi, onDiscover, playbookHref, csvHref, mailHref, onShortcuts, onPalette, onPresent, full, onFull, onIntegrations, onSignOut,
+  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onApi, onDiscover, playbookHref, csvHref, mailHref, onShortcuts, onPalette, onPresent, full, onFull, syncedAt, syncing, onSync, onIntegrations, onSignOut,
 }: {
   onSignOut?: () => void;
   onIntegrations: () => void;
@@ -69,6 +69,9 @@ export function TopBar({
   playbookHref: string;
   onPalette: () => void;
   onPresent: () => void;
+  syncedAt: number;
+  syncing: boolean;
+  onSync: () => void;
 }) {
   const agency = persona === "branly_agency";
   const [open, setOpen] = useState(false);
@@ -161,6 +164,7 @@ export function TopBar({
               { label: "Paste URLs or upload a CSV", hint: "Add articles you already know", icon: <Upload className="size-3.5" />, run: onIngest },
             ]}
           />
+          <SyncPill at={syncedAt} syncing={syncing} onClick={onSync} />
           <Button onClick={onPresent} aria-label="Present Mode" title="Full-screen summary for meetings"><Presentation className="size-3.5" /><span className="hidden 2xl:inline">Present</span></Button>
           <Menu
             label="More"
@@ -187,5 +191,19 @@ export function TopBar({
       </div>
       <div className="px-4 pb-2 sm:hidden"><ModeSwitch value={persona} onChange={onPersona} /></div>
     </header>
+  );
+}
+
+/** Shows the data is live and how fresh it is. Click to check for new data now. */
+function SyncPill({ at, syncing, onClick }: { at: number; syncing: boolean; onClick: () => void }) {
+  const [now, setNow] = useState(at);
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5_000); return () => clearInterval(t); }, []);
+  const sec = Math.max(0, Math.round((Math.max(now, at) - at) / 1000));
+  const label = sec < 10 ? "just now" : sec < 60 ? `${sec}s ago` : `${Math.floor(sec / 60)}m ago`;
+  return (
+    <button onClick={onClick} title="Data refreshes by itself every 15 seconds. Click to check now." aria-label={`Live data, updated ${label}. Check now`} className="hidden items-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] text-ink2 hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none xl:inline-flex">
+      <span className="relative flex size-2"><span className={`absolute inline-flex size-full rounded-full bg-emerald-500 ${syncing ? "animate-ping" : "opacity-60"}`} /><span className="relative inline-flex size-2 rounded-full bg-emerald-500" /></span>
+      Live · {label}
+    </button>
   );
 }

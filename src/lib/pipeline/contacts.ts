@@ -1,6 +1,6 @@
 import type { Contact, RoleCategory } from "@/lib/types";
 import { liSearch } from "@/db/seed";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI } from "@/lib/pipeline/genai";
 import { z } from "zod";
 import { FAST_MODEL, withTimeout } from "./gemini";
 import { jina, type Scrape } from "./scraper";
@@ -12,6 +12,16 @@ const NOT_SET = (k: string, what: string) => `${k} is not set: ${what} skipped.`
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const isLinkedIn = (u?: string | null): u is string => !!u && /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\//i.test(u);
 const slugMatches = (url: string, name: string) => name.toLowerCase().split(/\s+/).some((t) => t.length > 2 && url.toLowerCase().includes(t));
+
+/** True when the URL is on the publication site itself. Only such a source can verify an address. */
+const sameSite = (url: string, domain: string) => {
+  try {
+    const h = new URL(url).hostname.replace(/^www\./, "");
+    const root = domain.replace(/^www\./, "").split(".").slice(-2).join(".");
+    return h === root || h.endsWith(`.${root}`);
+  } catch { return false; }
+};
+const NOT_PERSON = /\b(team|desk|staff|admin|editors?|buyers?|deals?|discount|offers?|news|reviews?|guide|media|digital|online|group|brand|studio|support)\b/i;
 
 const roleOf = (title: string): RoleCategory | null =>
   /commerce|affiliate|partnership|brand studio|\bPR\b|communications/i.test(title) ? "Affiliate / Partnerships" : /editor/i.test(title) ? "Section Editor" : null;
@@ -243,13 +253,14 @@ linkedinUrl must be a linkedin.com/in/ URL or null. sourcePageUrl is the public 
     for (const e of h.value) {
       const src = e.sources![0];
       const name = `${e.first_name} ${e.last_name}`;
+      if (NOT_PERSON.test(name)) continue;
       const existing = [...found.values()].find((c) => c.fullName.toLowerCase() === name.toLowerCase());
       const role = existing?.roleCategory ?? roleOf(e.position ?? "");
       if (!role || (!existing && found.has(role))) continue;
       found.set(role, make({
         ...existing, fullName: name, roleCategory: role, jobTitle: e.position ?? existing?.jobTitle ?? role, email: e.value,
-        verificationStatus: "Verified Public Source", provenanceUrl: src.uri,
-        provenanceSnippet: `Email found on public page${src.extracted_on ? ` (extracted ${src.extracted_on})` : ""}`,
+        verificationStatus: sameSite(src.uri, domain) ? "Verified Public Source" : "Likely Address (Unverified)", provenanceUrl: src.uri,
+        provenanceSnippet: sameSite(src.uri, domain) ? `Email found on the publication site${src.extracted_on ? ` (extracted ${src.extracted_on})` : ""}` : `Hunter found this address on a third-party page (${new URL(src.uri).hostname}), not on the publication site. Check before sending.`,
         confidenceScore: Math.max(existing?.confidenceScore ?? 0, e.confidence),
       }));
     }
@@ -275,13 +286,13 @@ linkedinUrl must be a linkedin.com/in/ URL or null. sourcePageUrl is the public 
   }
   // Find the person's address: their profile page on the publication, then Hunter's email finder (labelled unverified).
   for (const [role, c] of found) {
-    if (c.email || /^unresolved|desk$/i.test(c.fullName)) continue;
+    if (c.email || /^unresolved|desk$/i.test(c.fullName) || NOT_PERSON.test(c.fullName)) continue;
     const prof = await profileContacts(c.fullName, scrape.markdown, domain);
     let next: ResolvedContact = { ...c, email: prof.email ?? c.email, linkedinUrl: prof.linkedin ?? c.linkedinUrl };
     if (prof.email) next = { ...next, verificationStatus: "Verified Public Source", provenanceUrl: prof.page!, provenanceSnippet: `Email listed on ${c.fullName}'s public profile page`, confidenceScore: Math.max(c.confidenceScore, 85) };
     else {
       const f = await finderEmail(domain, c.fullName);
-      if (f) next = { ...next, email: f.email, verificationStatus: f.source ? "Verified Public Source" : "Likely Address (Unverified)", provenanceUrl: f.source ?? c.provenanceUrl, provenanceSnippet: f.source ? `Email found on a public page via Hunter` : `Address inferred by Hunter's pattern match for ${domain} (${f.score}% confidence). Not confirmed on a public page; check before sending.`, confidenceScore: Math.max(c.confidenceScore, Math.min(f.score, 70)) };
+      if (f) next = { ...next, email: f.email, verificationStatus: f.source && sameSite(f.source, domain) ? "Verified Public Source" : "Likely Address (Unverified)", provenanceUrl: f.source ?? c.provenanceUrl, provenanceSnippet: f.source && sameSite(f.source, domain) ? `Email found on the publication site via Hunter` : f.source ? `Hunter found this address on a third-party page (${new URL(f.source).hostname}), not on the publication site. Check before sending.` : `Address inferred by Hunter's pattern match for ${domain} (${f.score}% confidence). Not confirmed on a public page; check before sending.`, confidenceScore: Math.max(c.confidenceScore, Math.min(f.score, 70)) };
     }
     found.set(role, next);
   }

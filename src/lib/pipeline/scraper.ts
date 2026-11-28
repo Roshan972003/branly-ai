@@ -1,5 +1,5 @@
 import type { Brand, Region } from "@/lib/types";
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI } from "@/lib/pipeline/genai";
 import { IN_DOMAINS, extractBylines, type Bylines } from "@/lib/ingest";
 import { mentionsBrand } from "@/lib/mention";
 import { FAST_MODEL, withTimeout } from "./gemini";
