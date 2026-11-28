@@ -20,6 +20,7 @@ export function ModeSwitch({ value, onChange, className }: { value: PersonaMode;
             key={o.value}
             role="tab"
             aria-selected={on}
+            title={o.value === "branly_agency" ? "Agency view: you work for the brand" : "Brand view: you are the brand's own PR team"}
             onClick={() => onChange(o.value)}
             className={cn(
               "inline-flex items-center gap-1.5 whitespace-nowrap rounded-[10px] px-3 py-1.5 text-[13px] font-semibold transition-all focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none active:scale-[0.97]",

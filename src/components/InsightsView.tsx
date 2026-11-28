@@ -32,8 +32,8 @@ export function InsightsView({ brand, pubs, onOpen, onRefresh }: { brand: Brand;
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">AI Visibility &amp; Category Insights</h1>
-        <p className="mt-0.5 text-[13px] text-ink2">Signal Over Noise · Be seen. Be chosen. Tracked across 7 AI engines.</p>
+        <h1 className="text-xl font-semibold tracking-tight">How AI sees {brand.name}</h1>
+        <p className="mt-0.5 text-[13px] text-ink2">What AI assistants say when shoppers ask for your kind of product.</p>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {ENGINES.map((e) => <span key={e} className="rounded-full bg-tint px-2.5 py-1 text-[11px] font-medium text-ink2">{e}</span>)}
         </div>
@@ -43,7 +43,7 @@ export function InsightsView({ brand, pubs, onOpen, onRefresh }: { brand: Brand;
       <MarketContext />
       <LiveCheckCard brand={brand} onRefresh={onRefresh} />
       <PipelineFunnel pubs={pubs} />
-      <Card title="AI citation constellation">
+      <Card title="The articles AI trusts">
         <CitationConstellation brand={brand} pubs={pubs} onOpen={onOpen} />
       </Card>
 
@@ -53,7 +53,7 @@ export function InsightsView({ brand, pubs, onOpen, onRefresh }: { brand: Brand;
         </Card>
       ) : (
         <>
-          <Card title="Buyer question tracked">
+          <Card title="The question shoppers ask">
             <div className="flex flex-wrap items-center gap-3">
               <p className="text-[15px] font-medium">“{v.question}”</p>
               <span className={cn("rounded-full px-2.5 py-0.5 text-[11px] font-semibold", DIAG_TONE[v.diagnosis])}>{v.diagnosis}</span>
@@ -122,7 +122,7 @@ export function InsightsView({ brand, pubs, onOpen, onRefresh }: { brand: Brand;
         </>
       )}
 
-      <Card title="Root-cause gap breakdown">
+      <Card title="Why you are missing">
         {causes.length === 0 ? (
           <p className="text-sm text-ink2">{missing ? "No article requirements recorded yet." : `${brand.name} is listed in every cited article.`}</p>
         ) : (

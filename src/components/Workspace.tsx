@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AssetFields, Brand, OutreachStatus, PersonaMode, Publication, Snapshot } from "@/lib/types";
 import { advanceStatus, impactScore, routeGroup, sortPubs } from "@/lib/utils";
 import type { Stage } from "./drawer/GmailButton";
@@ -11,6 +11,7 @@ import { Rail, viewsFor, type View } from "./Rail";
 import { PressKitView } from "./PressKitView";
 import { ActionQueue } from "./ActionQueue";
 import { HomeView } from "./HomeView";
+import { DemoTour, type DemoStep } from "./DemoTour";
 import { BatchModal } from "./BatchModal";
 import { ShortcutsOverlay } from "./ShortcutsOverlay";
 import { actionQueue } from "@/lib/queue";
@@ -63,6 +64,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const [palette, setPalette] = useState(false);
   const [present, setPresent] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
+  const [demo, setDemo] = useState(false);
   const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
   useEffect(() => {
     const on = (e: Event) => {
@@ -226,6 +228,57 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const closeDrawer = useCallback(() => setSelectedId(null), []);
   const closeModal = useCallback(() => setModal(null), []);
 
+  const visibleRef = useRef<Publication[]>([]);
+  useEffect(() => { visibleRef.current = visible; });
+
+  const startDemo = useCallback(() => {
+    setModal(null);
+    setPalette(false);
+    setPresent(false);
+    setShortcuts(false);
+    setSelectedId(null);
+    const star = brands.find((b) => /neeman/i.test(b.name)) ?? brands[0];
+    if (star) setBrandId(star.id);
+    setPersona("branly_agency");
+    setFilters({ q: "", region: "all", route: "all", status: "all", sort: "impact", minImpact: 0, layout: "table", detail: false });
+    setView("home");
+    setDemo(true);
+  }, [brands, setPersona]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("demo") === "1") {
+      const t = setTimeout(startDemo, 700);
+      return () => clearTimeout(t);
+    }
+  }, [startDemo]);
+
+  const demoSteps = useMemo<DemoStep[]>(() => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const tab = (re: RegExp) => [...document.querySelectorAll<HTMLElement>("aside [role=tab]")].find((t) => re.test(t.textContent ?? ""))?.click();
+    const openTop = async (re: RegExp) => {
+      setView("matrix");
+      await wait(350);
+      const first = visibleRef.current[0];
+      if (first) setSelectedId(first.id);
+      await wait(450);
+      tab(re);
+    };
+    return [
+      { title: "Meet the problem", text: "Neeman's makes everyday running shoes. When shoppers ask an AI assistant for the best running shoes in India, it names Nike and Asics. Not Neeman's.", target: "main h1", run: () => { setSelectedId(null); setPersona("branly_agency"); setView("home"); } },
+      { title: "One clear next step", text: "The tool picks the single best thing to do right now. Here it is a pitch to GQ India, where a named contact is ready.", target: 'section[aria-label="Next step"]', run: () => { setSelectedId(null); setView("home"); } },
+      { title: "Ask AI, live", text: "Press Run live check to ask Gemini the shopper's question. You see who it names, and which articles it cites.", target: 'section[aria-label="Live AI answer check"]', run: () => { setSelectedId(null); setView("insights"); } },
+      { title: "The articles AI trusts", text: "Each line is an article AI leans on. Dashed amber lines are gaps: articles that do not list Neeman's yet.", target: "svg[role=img]", run: () => { setSelectedId(null); setView("insights"); } },
+      { title: "Every article, ranked", text: "All the articles, highest priority first, with who to contact and the plan: ask to be added, send a free sample, or join an affiliate program.", target: "main table", run: () => { setSelectedId(null); setView("matrix"); } },
+      { title: "One article, one screen", text: "Open an article to see who to email. Every name shows where it came from. Nothing is guessed.", target: "aside", run: () => openTop(/^Who to contact/) },
+      { title: "The pitch writes itself", text: "A ready email, tailored to the article. Four pitch styles change the opening line.", target: 'aside textarea[aria-label="Outreach email body"]', run: () => openTop(/^Pitch/) },
+      { title: "Two voices, one click", text: "Switch to Client Direct and the sender, wording and signature change instantly. Now it is Neeman's own PR team writing.", target: "aside p[aria-live=polite]", run: async () => { await openTop(/^Pitch/); setPersona("brand_direct"); await wait(500); tab(/^Pitch/); } },
+      { title: "Send in one click", text: "Open in Gmail launches your message and moves the article to Day 0 Sent. The follow-ups are already written.", target: "aside footer", run: async () => { await openTop(/^Pitch/); } },
+      { title: "Handle replies", text: "When an editor replies, paste it here. The tool reads it, rewrites your follow-ups, and drafts your answer.", target: "aside", run: async () => { await openTop(/^Replies/); } },
+      { title: "Never miss a follow-up", text: "The To-do list shows what is due today, most urgent first, with one-click send.", target: "main ol", run: () => { setSelectedId(null); setPersona("branly_agency"); setView("queue"); } },
+      { title: "Try it with your own brand", text: "Type any company name. In about a minute the tool researches it, finds the articles AI cites, and drafts the pitches.", target: 'header button[aria-label="Add articles"]', run: () => { setSelectedId(null); setPersona("branly_agency"); setView("home"); }, cta: { label: "Add your own brand", run: () => { setDemo(false); setModal("newbrand"); } } },
+    ];
+  }, [setPersona]);
+
   const download = (href: string) => {
     const a = document.createElement("a");
     a.href = href;
@@ -243,6 +296,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
     { id: "o-ingest", group: "Open", label: "Ingest Cited URLs", run: () => setModal("ingest") },
     { id: "o-discover", group: "Open", label: "Discover More (+15 URLs)", run: () => setModal("discover") },
     { id: "o-api", group: "Open", label: "API & Branly Webhook", run: () => setModal("api") },
+    { id: "d-demo", group: "Help", label: "Start the demo", run: startDemo },
     { id: "o-keys", group: "Help", label: "Keyboard shortcuts (?)", run: () => setShortcuts(true) },
     { id: "e-mm", group: "Export", label: "Mail-Merge CSV (public emails only)", run: () => download(`/api/export?format=mailmerge&persona=${persona}&brandId=${brand.id}`) },
     ...brandPubs.map((p) => ({ id: `pub-${p.id}`, group: "Publication", label: `${p.name} · ${p.articleTitle.slice(0, 48)}`, run: () => { setSelectedId(p.id); setView((v) => (v === "studio" || v === "audit" ? v : v)); } })),
@@ -333,7 +387,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
               )}
             </>
           )}
-          {view === "home" && <HomeView brand={brand} pubs={brandPubs} persona={persona} onOpen={setSelectedId} onView={setView} onSent={markSent} onAdd={() => setModal("discover")} />}
+          {view === "home" && <HomeView brand={brand} pubs={brandPubs} persona={persona} onOpen={setSelectedId} onView={setView} onSent={markSent} onAdd={() => setModal("discover")} onDemo={startDemo} />}
           {view === "queue" && <ActionQueue pubs={brandPubs} persona={persona} onOpen={setSelectedId} onSent={markSent} />}
           {view === "insights" && <InsightsView brand={brand} pubs={brandPubs} onOpen={setSelectedId} onRefresh={refresh} />}
           {view === "vault" && <PressKitView brand={brand} />}
@@ -380,6 +434,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
       {modal === "ingest" && <IngestModal brandId={brand.id} onClose={closeModal} onDone={refresh} title={persona === "branly_agency" ? "Ingest Cited URLs" : "Add Target Articles"} />}
       {modal === "discover" && <DiscoverModal brandId={brand.id} brandName={brand.name} onClose={closeModal} onDone={refresh} />}
       {modal === "repair" && <BatchModal brandId={brand.id} title="Retry live analysis" subtitle={`Re-reading ${weak.length} article${weak.length > 1 ? "s" : ""} that used template drafts or have no named contact.`} items={weak.map((w) => ({ url: w.pub.articleUrl }))} onClose={closeModal} onDone={refresh} />}
+      {demo && <DemoTour steps={demoSteps} onExit={() => { setDemo(false); setSelectedId(null); setPersona("branly_agency"); }} />}
       {shortcuts && <ShortcutsOverlay onClose={() => setShortcuts(false)} />}
       {modal === "api" && <ApiModal brand={brand} pubs={brandPubs} onClose={closeModal} />}
     </div>

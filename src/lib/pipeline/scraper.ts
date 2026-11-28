@@ -40,7 +40,8 @@ export async function directFetch(url: string): Promise<string> {
   const res = await fetch(url, { headers: { "User-Agent": CHROME, Accept: "text/html" }, signal: AbortSignal.timeout(4_000) });
   if (!res.ok) throw new Error(`Direct fetch failed (${res.status})`);
   const html = await res.text();
-  const title = html.match(/<title[^>]*>([^<]*)/i)?.[1]?.trim() ?? "";
+  const decode = (t: string) => t.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&(amp|quot|apos|lsquo|rsquo|ldquo|rdquo|ndash|mdash|nbsp);/g, (_, k) => ({ amp: "&", quot: '"', apos: "'", lsquo: "'", rsquo: "'", ldquo: '"', rdquo: '"', ndash: "–", mdash: "—", nbsp: " " } as Record<string, string>)[k]);
+  const title = decode(html.match(/<title[^>]*>([^<]*)/i)?.[1]?.trim() ?? "");
   const text = html
     .replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, "")
     .replace(/<a\s[^>]*href="([^"#]+)"[^>]*>([\s\S]*?)<\/a>/gi, (_, h, t) => {

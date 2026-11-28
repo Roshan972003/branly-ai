@@ -55,8 +55,8 @@ export function LiveCheckCard({ brand, onRefresh }: { brand: Brand; onRefresh: (
     <section className="rounded-2xl border border-hairline bg-surface p-4" aria-label="Live AI answer check">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink2">Live AI answer check</h2>
-          <p className="mt-0.5 text-[12px] text-ink2">One real answer from Gemini with Google Search. A single sample from one engine, not Branly&apos;s multi-engine tracking.</p>
+          <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink2">Ask AI right now</h2>
+          <p className="mt-0.5 text-[12px] text-ink2">One real answer from Gemini with Google Search. A single sample, not a full study.</p>
         </div>
         <Button variant="primary" size="sm" onClick={run} disabled={busy}>
           {busy ? <><Loader2 className="size-3.5 animate-spin" />Asking…</> : <><Zap className="size-3.5" />{live ? "Run again" : "Run live check"}</>}

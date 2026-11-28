@@ -1,4 +1,5 @@
 import { generateAsset } from "@/lib/copy";
+import captured from "./seed-brands.json";
 import {
   PERSONAS,
   type Brand,
@@ -259,6 +260,27 @@ const boatPubs: SeedPub[] = [
 
 const sets: [Brand, SeedPub[]][] = [[neemans, neemansPubs], [minimalist, minimalistPubs], [boat, boatPubs]];
 
+/** Seven more brands captured from the live pipeline (real article URLs, analysed pages). See seed-brands.json. */
+interface Captured { brand: Brand; publications: Publication[] }
+const slug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, "");
+function capturedBrands(): { brands: Brand[]; publications: Publication[] } {
+  const brands: Brand[] = [];
+  const publications: Publication[] = [];
+  (captured as unknown as Captured[]).forEach((c, bi) => {
+    const bid = `seed_brand_${slug(c.brand.name)}`;
+    brands.push({ ...c.brand, id: bid, createdAt: ts(3 + bi) });
+    c.publications.forEach((p, pi) => {
+      const id = `seed_pub_${slug(c.brand.name)}_${pi + 1}`;
+      publications.push({
+        ...p, id, brandId: bid, createdAt: TS, outreachStatus: "Ready to Pitch", replyThreads: [],
+        contacts: p.contacts.map((k, ki) => ({ ...k, id: `${id}_c${ki + 1}`, publicationId: id })),
+        assets: Object.fromEntries(Object.entries(p.assets).map(([k, a]) => [k, { ...a!, id: `${id}_${k}`, publicationId: id }])),
+      });
+    });
+  });
+  return { brands, publications };
+}
+
 export function buildSeed(): { brands: Brand[]; publications: Publication[] } {
   const publications: Publication[] = sets.flatMap(([brand, list]) => list.map((p, idx) => {
     const id = `seed_pub_${brand.id.replace("seed_brand_", "")}_${p.key}`;
@@ -306,5 +328,6 @@ export function buildSeed(): { brands: Brand[]; publications: Publication[] } {
     }
     return pub;
   }));
-  return { brands: sets.map(([b]) => b), publications };
+  const extra = capturedBrands();
+  return { brands: [...sets.map(([b]) => b), ...extra.brands], publications: [...publications, ...extra.publications] };
 }

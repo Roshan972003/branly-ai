@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Compass, Download, FileText, Keyboard, MoreHorizontal, Pencil, Plus, Presentation, Radar, Search, Code2, Upload } from "lucide-react";
+import { Check, ChevronDown, Compass, Download, FileText, Keyboard, MoreHorizontal, Pencil, Plus, Presentation, Search, Code2, Upload } from "lucide-react";
 import type { Brand, PersonaMode } from "@/lib/types";
 import { Button } from "./ui";
 import { ThemeToggle } from "./ThemeToggle";
@@ -81,7 +81,7 @@ export function TopBar({
   const item = "flex w-full items-center gap-2 px-3 py-2 text-left text-xs hover:bg-tint focus-visible:bg-tint focus-visible:outline-none";
 
   const menu = open && (
-    <div role="menu" className="absolute left-0 top-full z-40 mt-1.5 w-64 overflow-hidden rounded-xl border border-hairline bg-surface py-1 shadow-2xl">
+    <div role="menu" className="absolute left-0 top-full z-40 mt-1.5 max-h-[70vh] w-64 overflow-y-auto rounded-xl border border-hairline bg-surface py-1 shadow-2xl">
       <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink2">{agency ? "Client portfolio" : "Switch client"}</p>
       {brands.map((b) => (
         <button key={b.id} role="menuitemradio" aria-checked={b.id === brand.id} className={item} onClick={() => { setOpen(false); onSwitch(b.id); }}>
@@ -122,7 +122,6 @@ export function TopBar({
               </button>
               {menu}
             </div>
-            <span className="num hidden items-center gap-1.5 rounded-md border border-brand/30 bg-tint px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-brand xl:inline-flex"><Radar className="size-3" />Branly AI · Agency Command</span>
           </>
         ) : (
           <>
@@ -174,14 +173,7 @@ export function TopBar({
           <ThemeToggle />
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-hairline px-4 py-1.5 text-[11px] text-ink2 sm:px-6">
-        <p className="min-w-0 truncate">
-          {agency
-            ? <><b className="text-brand">Branly AI Desk</b> · Agency operators managing AI-citation outreach across the client portfolio.</>
-            : <><b className="text-brand">Client Direct</b> · the in-house PR &amp; partnerships team at {brand.name}, working the pipeline directly.</>}
-        </p>
-        <ModeSwitch className="sm:hidden" value={persona} onChange={onPersona} />
-      </div>
+      <div className="px-4 pb-2 sm:hidden"><ModeSwitch value={persona} onChange={onPersona} /></div>
     </header>
   );
 }

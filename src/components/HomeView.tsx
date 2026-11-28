@@ -11,7 +11,7 @@ import type { Stage } from "./drawer/GmailButton";
 import { Button } from "./ui";
 
 /** The simple front page: where you stand, what to do next, and a four-step checklist. */
-export function HomeView({ brand, pubs, persona, onOpen, onView, onSent, onAdd }: { brand: Brand; pubs: Publication[]; persona: PersonaMode; onOpen: (id: string) => void; onView: (v: View) => void; onSent: (id: string, stage: Stage, how: "gmail" | "fallback") => void; onAdd: () => void }) {
+export function HomeView({ brand, pubs, persona, onOpen, onView, onSent, onAdd, onDemo }: { brand: Brand; pubs: Publication[]; persona: PersonaMode; onOpen: (id: string) => void; onView: (v: View) => void; onSent: (id: string, stage: Stage, how: "gmail" | "fallback") => void; onAdd: () => void; onDemo: () => void }) {
   const n = pubs.length;
   const missing = pubs.filter((p) => !p.brandMentioned).length;
   const named = pubs.filter((p) => p.contacts.some((c) => !/^unresolved/i.test(c.fullName))).length;
@@ -37,9 +37,8 @@ export function HomeView({ brand, pubs, persona, onOpen, onView, onSent, onAdd }
         ) : (
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{brand.name} is missing from <span className="num tabular-nums text-amber-600">{missing}</span> of {n} articles AI cites.</h1>
         )}
-        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-ink2">
-          When people ask ChatGPT or Gemini for a product like yours, the answers lean on a handful of &quot;best of&quot; articles. Getting listed in those articles is how you get recommended. This tool finds them, finds who to email, and writes the pitch.
-        </p>
+        <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-ink2">AI assistants recommend products using a few &quot;best of&quot; articles. This tool finds those articles, finds who to email, and writes the pitch.</p>
+        <Button size="sm" className="mt-3" onClick={onDemo}>▶ Watch the 60-second demo</Button>
       </header>
 
       <section aria-label="Next step">

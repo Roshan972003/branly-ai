@@ -14,7 +14,7 @@ const ANCHORS = [
 export function MarketContext({ className }: { className?: string }) {
   return (
     <section aria-label="Market context benchmarks" className={cn("rounded-2xl border border-hairline bg-surface p-4", className)}>
-      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink2">Market context · Branly alignment</h2>
+      <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink2">Why this matters</h2>
       <dl className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {ANCHORS.map(([n, t]) => (
           <div key={n} className="rounded-xl bg-tint p-3">
@@ -49,7 +49,7 @@ export function ReadinessPill({ domain }: { domain: string }) {
   const dot = (ok: boolean) => <span className={cn("size-1.5 rounded-full", ok ? "bg-emerald-500" : "bg-amber-500")} />;
   return (
     <div className="inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-full border border-hairline bg-surface px-3 py-1 text-[11px] font-medium" title="Checked live against the brand's homepage and /llms.txt. Link to structured product pages to maximise citation accuracy.">
-      <span className="inline-flex items-center gap-1.5 text-ink2"><Cpu className="size-3" />AI Crawler &amp; Schema Readiness</span>
+      <span className="inline-flex items-center gap-1.5 text-ink2"><Cpu className="size-3" />Is your website ready for AI?</span>
       {loading ? <span className="text-ink2">Checking…</span> : (
         <>
           <span className="inline-flex items-center gap-1.5">{dot(ok1)}{ld}</span>
