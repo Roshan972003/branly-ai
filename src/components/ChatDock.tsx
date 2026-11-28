@@ -6,28 +6,31 @@ import type { Brand, PersonaMode, Publication } from "@/lib/types";
 import { suggestions, type ChatMsg, type Scope } from "@/lib/assistant";
 import { notify } from "@/lib/notify";
 
-/** Tiny markdown: **bold**, bullet and numbered lines, and [[id]] chips that open the article. */
+/** Small markdown: **bold**, *italic*, `code`, emails, headings, nested bullets, and [[id]] chips that open the article. */
 function Rich({ text, pubs, onOpen }: { text: string; pubs: Publication[]; onOpen: (id: string) => void }) {
   const inline = (s: string): ReactNode[] =>
-    s.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|\[\[[^\]]+\]\])/g).map((part, i) => {
+    s.split(/(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[\[[^\]]+\]\]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)/g).map((part, i) => {
+      if (!part) return null;
       if (part.startsWith("**")) return <strong key={i} className="font-semibold text-ink">{part.slice(2, -2)}</strong>;
-      if (/^\*[^*]/.test(part) && part.endsWith("*")) return <em key={i}>{part.slice(1, -1)}</em>;
+      if (part.startsWith("`")) return <code key={i} className="rounded bg-black/20 px-1 py-0.5 font-mono text-[12px]">{part.slice(1, -1)}</code>;
+      if (/^\*[^*]/.test(part) && part.endsWith("*")) return <em key={i} className="text-ink2">{part.slice(1, -1)}</em>;
       if (part.startsWith("[[")) {
         const id = part.slice(2, -2);
         const p = pubs.find((x) => x.id === id);
-        return p ? <button key={i} onClick={() => onOpen(id)} className="mx-0.5 inline-flex items-center rounded-md bg-brand/15 px-1.5 py-0.5 text-[11px] font-medium text-brand hover:bg-brand/25 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">Open {p.name}</button> : null;
+        return p ? <button key={i} onClick={() => onOpen(id)} title={`Open ${p.name}`} className="mx-0.5 inline-flex items-center gap-0.5 rounded-md border border-brand/30 bg-brand/10 px-1.5 py-px align-baseline text-[11px] font-medium text-brand hover:bg-brand/20 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">↗ {p.name}</button> : null;
       }
+      if (/^[\w.+-]+@/.test(part)) return <span key={i} className="break-all font-mono text-[12px] text-ink">{part}</span>;
       return <Fragment key={i}>{part}</Fragment>;
     });
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-2 text-[13px] leading-[1.55]">
       {text.split("\n").map((l, i) => {
-        const t = l.trim();
-        if (!t || /^([*_-]\s*){3,}$/.test(t)) return null;
-        const h = t.match(/^#{1,4}\s+(.*)/);
-        if (h) return <p key={i} className="pt-1 font-semibold text-ink">{inline(h[1])}</p>;
-        const b = t.match(/^(?:[-*•]|\d+[.)])\s+(.*)/);
-        return b ? <p key={i} className="flex gap-2 pl-1"><span className="text-ink2">•</span><span>{inline(b[1])}</span></p> : <p key={i}>{inline(t)}</p>;
+        if (!l.trim() || /^\s*([*_-]\s*){3,}$/.test(l)) return null;
+        const h = l.trim().match(/^#{1,4}\s+(.*)/);
+        if (h) return <p key={i} className="pt-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink2">{inline(h[1].replace(/\*\*/g, ""))}</p>;
+        const b = l.match(/^(\s*)(?:[-*•]|\d+[.)])\s+(.*)/);
+        if (b) return <p key={i} className={`flex gap-2 ${b[1].length >= 2 ? "pl-5" : "pl-1"}`}><span className="mt-[1px] text-brand">•</span><span className="min-w-0 flex-1">{inline(b[2])}</span></p>;
+        return <p key={i}>{inline(l.trim())}</p>;
       })}
     </div>
   );
@@ -106,7 +109,7 @@ export function ChatDock({ persona, brand, pubs, onOpen, demo = false }: { demo?
         </button>
       )}
       {open && (
-        <section role="dialog" aria-label={title} data-chat className={`no-print fixed right-0 z-50 flex w-full flex-col overflow-hidden border border-hairline bg-surface shadow-2xl sm:right-5 sm:w-[400px] sm:rounded-2xl ${demo ? "top-16 h-[min(420px,60dvh)]" : "bottom-0 h-[min(640px,100dvh)] sm:bottom-5"}`}>
+        <section role="dialog" aria-label={title} data-chat className={`no-print fixed right-0 z-50 flex w-full flex-col overflow-hidden border border-hairline bg-surface shadow-2xl sm:right-5 sm:w-[440px] sm:rounded-2xl ${demo ? "top-16 h-[min(420px,60dvh)]" : "bottom-0 h-[min(640px,100dvh)] sm:bottom-5"}`}>
           <header className="border-b border-hairline px-4 pb-3 pt-3">
             <div className="flex items-center justify-between">
               <p className="flex items-center gap-2 text-[14px] font-semibold text-ink"><Bot className="size-4 text-brand" />{title}</p>
@@ -134,7 +137,7 @@ export function ChatDock({ persona, brand, pubs, onOpen, demo = false }: { demo?
             )}
             {msgs.map((m, i) => (
               <div key={i} className={m.role === "user" ? "flex justify-end" : "flex"}>
-                <div className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-brand px-3 py-2 text-white" : "group max-w-[92%] rounded-2xl rounded-bl-md bg-tint px-3 py-2"}>
+                <div className={m.role === "user" ? "max-w-[85%] rounded-2xl rounded-br-md bg-brand px-3 py-2 text-white" : "group min-w-0 max-w-[96%] rounded-2xl rounded-bl-md border border-hairline bg-tint px-3.5 py-2.5"}>
                   {m.role === "user" ? m.text : m.text ? <Rich text={m.text} pubs={pubs} onOpen={(id) => { onOpen(id); if (window.innerWidth < 640) setOpen(false); }} /> : <span className="inline-flex gap-1 py-1" aria-label="Thinking"><i className="size-1.5 animate-bounce rounded-full bg-ink2" /><i className="size-1.5 animate-bounce rounded-full bg-ink2 [animation-delay:120ms]" /><i className="size-1.5 animate-bounce rounded-full bg-ink2 [animation-delay:240ms]" /></span>}
                   {m.role === "assistant" && m.text && !(busy && i === msgs.length - 1) && (
                     <button onClick={() => { void navigator.clipboard?.writeText(m.text.replace(/\[\[[^\]]+\]\]/g, "")).then(() => notify("Copied.")); }} className="mt-1.5 inline-flex items-center gap-1 text-[11px] text-ink2 hover:text-ink focus-visible:outline-none"><Copy className="size-3" />Copy</button>
