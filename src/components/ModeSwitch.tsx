@@ -10,7 +10,7 @@ const OPTS = [
 ];
 
 /** The dual-mode switch: agency telemetry vs the client's in-house PR desk. */
-export function ModeSwitch({ value, onChange, className }: { value: PersonaMode; onChange: (p: PersonaMode) => void; className?: string }) {
+export function ModeSwitch({ value, onChange, className, compact }: { value: PersonaMode; onChange: (p: PersonaMode) => void; className?: string; compact?: boolean }) {
   return (
     <div role="tablist" aria-label="Workspace mode" className={cn("inline-flex rounded-xl border border-hairline bg-surface p-0.5", className)}>
       {OPTS.map((o) => {
@@ -19,6 +19,7 @@ export function ModeSwitch({ value, onChange, className }: { value: PersonaMode;
           <button
             key={o.value}
             role="tab"
+            aria-label={o.label}
             aria-selected={on}
             title={o.value === "branly_agency" ? "Agency view: you work for the brand" : "Brand view: you are the brand's own PR team"}
             onClick={() => onChange(o.value)}
@@ -28,7 +29,7 @@ export function ModeSwitch({ value, onChange, className }: { value: PersonaMode;
             )}
           >
             <o.icon className="size-4" />
-            {o.label}
+            <span className={compact ? "hidden xl:inline" : undefined}>{o.label}</span>
           </button>
         );
       })}

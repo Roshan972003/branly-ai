@@ -148,7 +148,7 @@ export function TopBar({
           </>
         )}
 
-        <ModeSwitch className="ml-auto hidden sm:inline-flex" value={persona} onChange={onPersona} />
+        <ModeSwitch compact className="ml-auto hidden sm:inline-flex" value={persona} onChange={onPersona} />
 
         <div className="flex items-center gap-2">
           <button onClick={onPalette} aria-label="Search and jump (Command K)" title="Search or jump anywhere (⌘K)" className="inline-flex h-8 items-center gap-2 rounded-lg border border-hairline bg-surface px-2.5 text-[11px] font-medium text-ink2 transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
