@@ -3,7 +3,7 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql as dsql } from "drizzle-orm";
 import * as schema from "./schema";
 import { brands, contacts, outreachAssets, publications } from "./schema";
 import { buildSeed } from "./seed";
@@ -15,6 +15,9 @@ import type {
   PersonaMode,
   Publication,
   Snapshot,
+  Visibility,
+  ReplyThread,
+  RouteType,
 } from "@/lib/types";
 
 export type BrandPatch = Pick<Brand, "name" | "domain" | "category" | "competitors" | "valueProps" | "voiceGuide">;
@@ -23,8 +26,12 @@ export interface Store {
   readonly source: "neon" | "local";
   getSnapshot(): Promise<Snapshot>;
   updateBrand(id: string, patch: BrandPatch): Promise<Brand>;
-  addBrand(patch: BrandPatch): Promise<Brand>;
+  /** Replaces the brand's tracked-prompt snapshot (used by the Branly sync endpoint). */
+  setVisibility(id: string, visibility: Visibility): Promise<void>;
+  addBrand(patch: BrandPatch & { visibility?: Visibility | null }): Promise<Brand>;
   setStatus(publicationId: string, status: OutreachStatus): Promise<void>;
+  /** Logs an analysed reply, moves the row to a reply status, applies a route shift and rewrites the follow-up emails for that persona. */
+  applyReply(publicationId: string, thread: ReplyThread, status: OutreachStatus, route: RouteType | null, followUps: Pick<AssetFields, "followUpDay4Subject" | "followUpDay4Body" | "followUpDay9Subject" | "followUpDay9Body">): Promise<void>;
   /** Marks the brand as found on the live page and the row as Listed. */
   markListed(publicationId: string): Promise<void>;
   saveAsset(publicationId: string, persona: PersonaMode, fields: AssetFields): Promise<OutreachAsset>;
@@ -39,7 +46,7 @@ export interface Store {
 
 const FILE = path.join(process.cwd(), ".data", "store.json");
 type LocalState = { brands: Brand[]; publications: Publication[] };
-const newBrand = (patch: BrandPatch): Brand => ({ id: `brand_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, ...patch, createdAt: new Date().toISOString() });
+const newBrand = (patch: BrandPatch & { visibility?: Visibility | null }): Brand => ({ id: `brand_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, ...patch, createdAt: new Date().toISOString() });
 const g = globalThis as unknown as { __branlyLocal?: Promise<LocalState> };
 
 async function loadLocal(): Promise<LocalState> {
@@ -80,12 +87,30 @@ function localStore(): Store {
       await persist(s);
       return structuredClone(s.brands[i]);
     },
+    async setVisibility(id, visibility) {
+      const s = await state();
+      const b = s.brands.find((x) => x.id === id);
+      if (!b) throw new Error("Brand not found");
+      b.visibility = visibility;
+      await persist(s);
+    },
     async addBrand(patch) {
       const s = await state();
       const b = newBrand(patch);
       s.brands.push(b);
       await persist(s);
       return structuredClone(b);
+    },
+    async applyReply(id, thread, status, route, followUps) {
+      const s = await state();
+      const p = findPub(s, id);
+      p.replyThreads = [thread, ...(p.replyThreads ?? [])];
+      p.outreachStatus = status;
+      p.articleAnatomy = { ...p.articleAnatomy, statusChangedAt: new Date().toISOString() };
+      if (route) p.routeType = route;
+      const cur = p.assets[thread.persona];
+      if (cur) p.assets[thread.persona] = { ...cur, ...followUps, updatedAt: new Date().toISOString() };
+      await persist(s);
     },
     async markListed(id) {
       const s = await state();
@@ -96,7 +121,9 @@ function localStore(): Store {
     },
     async setStatus(id, status) {
       const s = await state();
-      findPub(s, id).outreachStatus = status;
+      const p = findPub(s, id);
+      p.outreachStatus = status;
+      p.articleAnatomy = { ...p.articleAnatomy, statusChangedAt: new Date().toISOString() };
       await persist(s);
     },
     async saveAsset(id, persona, fields) {
@@ -133,6 +160,7 @@ function localStore(): Store {
 /* ─────────────────────────────── Neon Postgres ───────────────────────────── */
 
 const DDL = [
+  `ALTER TABLE IF EXISTS publications ADD COLUMN IF NOT EXISTS reply_threads jsonb NOT NULL DEFAULT '[]'`,
   `ALTER TABLE IF EXISTS brands ADD COLUMN IF NOT EXISTS visibility jsonb`,
   `CREATE TABLE IF NOT EXISTS brands (
     id text PRIMARY KEY, name text NOT NULL, domain text NOT NULL, category text NOT NULL,
@@ -143,7 +171,7 @@ const DDL = [
     region text NOT NULL, article_title text NOT NULL, article_url text NOT NULL,
     brand_mentioned boolean NOT NULL DEFAULT false, competitors_mentioned jsonb NOT NULL DEFAULT '[]',
     route_type text NOT NULL, listing_criteria jsonb NOT NULL DEFAULT '[]', article_anatomy jsonb NOT NULL,
-    outreach_status text NOT NULL DEFAULT 'Ready to Pitch', created_at timestamptz NOT NULL DEFAULT now())`,
+    reply_threads jsonb NOT NULL DEFAULT '[]', outreach_status text NOT NULL DEFAULT 'Ready to Pitch', created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS contacts (
     id text PRIMARY KEY, publication_id text NOT NULL REFERENCES publications(id), full_name text NOT NULL,
     role_category text NOT NULL, job_title text NOT NULL, email text, linkedin_url text, contact_form_url text,
@@ -172,7 +200,7 @@ function neonStore(url: string): Store {
     articleTitle: p.articleTitle, articleUrl: p.articleUrl, brandMentioned: p.brandMentioned,
     competitorsMentioned: p.competitorsMentioned, routeType: p.routeType,
     listingCriteria: p.listingCriteria, articleAnatomy: p.articleAnatomy,
-    outreachStatus: p.outreachStatus, createdAt: new Date(p.createdAt),
+    replyThreads: p.replyThreads ?? [], outreachStatus: p.outreachStatus, createdAt: new Date(p.createdAt),
   });
   const insertPublication = async (p: Publication) => {
     await db.insert(publications).values(pubRow(p));
@@ -227,11 +255,22 @@ function neonStore(url: string): Store {
       if (!updated) throw new Error("Brand not found");
       return { ...updated, createdAt: updated.createdAt.toISOString() };
     },
+    async setVisibility(id, visibility) {
+      await ensure();
+      await db.update(brands).set({ visibility }).where(eq(brands.id, id));
+    },
     async addBrand(patch) {
       await ensure();
       const b = newBrand(patch);
       const [row] = await db.insert(brands).values({ ...b, createdAt: new Date(b.createdAt) }).returning();
       return { ...row, createdAt: row.createdAt.toISOString() };
+    },
+    async applyReply(id, thread, status, route, followUps) {
+      await ensure();
+      const [row] = await db.select({ t: publications.replyThreads }).from(publications).where(eq(publications.id, id)).limit(1);
+      if (!row) throw new Error("Publication not found");
+      await db.update(publications).set({ replyThreads: [thread, ...(row.t ?? [])], outreachStatus: status, articleAnatomy: dsql`jsonb_set(${publications.articleAnatomy}, '{statusChangedAt}', to_jsonb(now()::text))`, ...(route ? { routeType: route } : {}) }).where(eq(publications.id, id));
+      await db.update(outreachAssets).set({ ...followUps, updatedAt: new Date() }).where(eq(outreachAssets.id, `${id}_${thread.persona}`));
     },
     async markListed(id) {
       await ensure();
@@ -239,7 +278,7 @@ function neonStore(url: string): Store {
     },
     async setStatus(id, status) {
       await ensure();
-      await db.update(publications).set({ outreachStatus: status }).where(eq(publications.id, id));
+      await db.update(publications).set({ outreachStatus: status, articleAnatomy: dsql`jsonb_set(${publications.articleAnatomy}, '{statusChangedAt}', to_jsonb(now()::text))` }).where(eq(publications.id, id));
     },
     async saveAsset(id, persona, fields) {
       await ensure();

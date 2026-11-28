@@ -6,6 +6,8 @@ import { FAST_MODEL, withTimeout } from "./gemini";
 import { jina, type Scrape } from "./scraper";
 
 export type ResolvedContact = Omit<Contact, "id" | "publicationId">;
+/** Domain-level lookups (masthead pages, Hunter, grounded search) shared by every article from the same publication in one batch. */
+export type DomainCache = Map<string, Promise<PromiseSettledResult<unknown>[]>>;
 const NOT_SET = (k: string, what: string) => `${k} is not set: ${what} skipped.`;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g;
 const isLinkedIn = (u?: string | null): u is string => !!u && /^https?:\/\/([\w-]+\.)?linkedin\.com\/in\//i.test(u);
@@ -23,8 +25,8 @@ function* namesAndTitles(text: string): Generator<[string, string]> {
   for (const m of text.matchAll(stacked)) yield [m[1], m[2]];
 }
 
-const json = async (url: string, init: RequestInit) => {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(8_000) });
+const json = async (url: string, init: RequestInit, ms = 8_000) => {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(ms) });
   if (!res.ok) throw new Error(`${new URL(url).hostname} returned ${res.status}`);
   return res.json();
 };
@@ -43,8 +45,9 @@ export async function resolveContacts(opts: {
   articleUrl: string;
   scrape: Scrape;
   topic?: string;
+  cache?: DomainCache;
 }): Promise<{ contacts: ResolvedContact[]; warnings: string[] }> {
-  const { domain, publicationName, articleUrl, scrape, topic } = opts;
+  const { domain, publicationName, articleUrl, scrape, topic, cache } = opts;
   const warnings: string[] = [];
   const found = new Map<RoleCategory, ResolvedContact>();
   const form = scrape.links.affiliate[0] ?? scrape.links.contact[0] ?? null;
@@ -164,20 +167,53 @@ linkedinUrl must be a linkedin.com/in/ URL or null. sourcePageUrl is the public 
   const hunter = async (): Promise<H[]> => {
     const key = process.env.HUNTER_API_KEY;
     if (!key) throw new Error(NOT_SET("HUNTER_API_KEY", "public email lookup"));
-    const d = await json(`https://api.hunter.io/v2/domain-search?domain=${encodeURIComponent(domain)}&limit=5&api_key=${key}`, {});
+    const d = await json(`https://api.hunter.io/v2/domain-search?domain=${encodeURIComponent(domain)}&limit=5&api_key=${key}`, {}, 4_000); // Hunter is capped at 4s
     return ((d.data?.emails ?? []) as H[]).filter((e) => e.sources?.length && e.first_name && e.last_name);
   };
 
-  const [m, s, g, h] = await Promise.allSettled([masthead(), serper(), grounded(), hunter()]);
+  const root = domain.split(".").slice(-2).join(".");
+  const rejected = (msg: string): PromiseRejectedResult => ({ status: "rejected", reason: new Error(msg) });
+
+  // 1) Byline contacts come straight from the page already fetched. No network, no model.
+  const bylineAuthors = scrape.bylines?.authors?.length ? scrape.bylines.authors : scrape.author ? [{ name: scrape.author, evidence: scrape.authorEvidence ?? "Byline on the cited article" }] : [];
+
+  // 2) Hunter domain lookup, capped at 4s and shared across a domain's articles.
+  let hunterP = cache?.get(`${root}#hunter`);
+  if (!hunterP) { hunterP = Promise.allSettled([hunter()]) as Promise<PromiseSettledResult<unknown>[]>; cache?.set(`${root}#hunter`, hunterP); }
+  const h = ((await hunterP)[0] ?? rejected("Hunter lookup failed")) as PromiseSettledResult<H[]>;
+  const hunterFound = h.status === "fulfilled" && h.value.length > 0;
+
+  // 3) Only when there is neither a page byline nor a Hunter contact, run the slower search, capped at 6s.
+  let m: PromiseSettledResult<ResolvedContact[]> = { status: "fulfilled", value: [] };
+  let s2: PromiseSettledResult<ResolvedContact[]> = m;
+  let g: PromiseSettledResult<ResolvedContact[]> = m;
+  if (!bylineAuthors.length && !hunterFound) {
+    let slowP = cache?.get(`${root}#slow`);
+    if (!slowP) {
+      slowP = withTimeout(Promise.allSettled([masthead(), serper(), grounded()]), 6_000, "Fallback contact lookup").catch((e: Error) => [rejected(e.message), rejected(e.message), rejected(e.message)] as PromiseSettledResult<unknown>[]) as Promise<PromiseSettledResult<unknown>[]>;
+      cache?.set(`${root}#slow`, slowP);
+    }
+    [m, s2, g] = (await slowP) as PromiseSettledResult<ResolvedContact[]>[];
+  }
+  const s = s2;
+  const seenWarn = new Set<string>();
   for (const [label, r] of [["Masthead", m], ["Serper", s], ["Gemini search", g], ["Hunter", h]] as const) {
-    if (r.status === "rejected") warnings.push(r.reason instanceof Error && /not set|timed out/.test(r.reason.message) ? r.reason.message : `${label} step failed: ${r.reason?.message ?? r.reason}`);
+    if (r.status !== "rejected") continue;
+    const msg = r.reason instanceof Error && /not set|timed out/.test(r.reason.message) ? r.reason.message : `${label} step failed: ${r.reason?.message ?? r.reason}`;
+    if (!seenWarn.has(msg)) { seenWarn.add(msg); warnings.push(msg); }
   }
 
-  // Merge by priority: byline > masthead > Serper > Gemini; Gemini can still add a verified LinkedIn to a known person.
-  if (scrape.author) {
+  // Merge by priority: page byline > masthead > Serper > Gemini; Hunter adds public emails.
+  bylineAuthors.slice(0, 1).forEach((a) => {
     found.set("Author", make({
-      fullName: scrape.author, roleCategory: "Author", jobTitle: "Author", contactFormUrl: null,
-      verificationStatus: "Verified Public Source", provenanceSnippet: scrape.authorEvidence ?? "Byline on the cited article", confidenceScore: 85,
+      fullName: a.name, roleCategory: "Author", jobTitle: "Author", contactFormUrl: null,
+      verificationStatus: "Verified Public Source", provenanceSnippet: a.evidence, confidenceScore: 85,
+    }));
+  });
+  if (scrape.bylines?.editor) {
+    found.set("Section Editor", make({
+      fullName: scrape.bylines.editor.name, roleCategory: "Section Editor", jobTitle: "Editor", contactFormUrl: null,
+      verificationStatus: "Verified Public Source", provenanceSnippet: scrape.bylines.editor.evidence, confidenceScore: 80,
     }));
   }
   for (const list of [m, s, g]) {

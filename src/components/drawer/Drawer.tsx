@@ -11,9 +11,12 @@ import { TeardownTab } from "./TeardownTab";
 import { AnswerTab } from "./AnswerTab";
 import { PitchTab } from "./PitchTab";
 import { FollowUpTab } from "./FollowUpTab";
+import { TacticsTab } from "./TacticsTab";
+import { ReplyTab, type AnalyzeReply } from "./ReplyTab";
+import { tableRow } from "@/lib/tactics";
 import { GmailButton, type Stage } from "./GmailButton";
 
-const TABS = ["Contacts & Proof", "Article Anatomy", "Teardown", "AI Answer Impact", "Pitch & Blurb", "Follow-ups"] as const;
+const TABS = ["Contacts & Proof", "Article Anatomy", "Teardown", "AI Answer Impact", "Tactics", "Pitch & Blurb", "Follow-ups", "Reply Intelligence"] as const;
 type Tab = (typeof TABS)[number];
 type Verify = { listed: boolean; message: string; snippet?: string };
 
@@ -38,6 +41,7 @@ export interface BenchProps {
   onRegenerate: (angle: number, note?: string) => Promise<{ engine: string; angle: string }>;
   onSent: (stage: Stage, how: "gmail" | "fallback") => void;
   onVerify: () => Promise<Verify>;
+  onAnalyze: AnalyzeReply;
 }
 
 /** Slide-over version of the workbench. Esc closes it. */
@@ -70,11 +74,16 @@ export function Workbench(props: BenchProps) {
         setVersion((v) => v + 1);
         return r;
       }}
+      onAnalyze={async (text, sender) => {
+        const r = await props.onAnalyze(text, sender);
+        setVersion((v) => v + 1);
+        return r;
+      }}
     />
   );
 }
 
-function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegenerate, onSent, onVerify, tab, setTab, initial }: BenchProps & { tab: Tab; setTab: (t: Tab) => void; initial: AssetFields | null }) {
+function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegenerate, onSent, onVerify, onAnalyze, tab, setTab, initial }: BenchProps & { tab: Tab; setTab: (t: Tab) => void; initial: AssetFields | null }) {
   const [draft, setDraft] = useState<AssetFields | null>(initial);
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [verify, setVerify] = useState<{ busy: boolean; res: Verify | null; err: string | null }>({ busy: false, res: null, err: null });
@@ -114,6 +123,7 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
   };
 
   const needsDraft = tab === "Pitch & Blurb" || tab === "Follow-ups";
+  const replies = pub.replyThreads?.length ?? 0;
   return (
     <>
       <header className="shrink-0 border-b border-hairline px-5 pb-0 pt-4">
@@ -128,9 +138,14 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
               <span className="line-clamp-2">{pub.articleTitle}</span>
               <ExternalLink className="mt-0.5 size-3 shrink-0" />
             </a>
-            <div className="mt-2">
-              <Badge tone="indigo"><Pencil className="size-3" />Drafting as {persona === "branly_agency" ? "Branly AI" : brand.name.split(" ")[0]}</Badge>
-            </div>
+            <p className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-lg border border-brand/40 bg-tint px-2.5 py-1 text-[11px] font-medium" aria-live="polite">
+              <Pencil className="size-3 shrink-0 text-brand" />
+              <span className="truncate">
+                {persona === "branly_agency"
+                  ? "Sending as: AI Visibility & Media Desk · Branly AI (outreach@branly.ai)"
+                  : `Sending Direct as: Brand Partnerships & PR Team · ${brand.name} (press@${brand.domain})`}
+              </span>
+            </p>
           </div>
           {mode === "slide" && (
             <div className="flex shrink-0 gap-1">
@@ -153,7 +168,7 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
                 tab === t ? "border-brand text-ink" : "border-transparent text-ink2 hover:text-ink",
               )}
             >
-              {t}
+              {t}{t === "Reply Intelligence" && replies > 0 && <span className="num ml-1.5 rounded-full bg-emerald-500 px-1.5 text-[10px] font-semibold text-white">{replies}</span>}
             </button>
           ))}
         </nav>
@@ -164,6 +179,8 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
         {tab === "Article Anatomy" && <AnatomyTab pub={pub} blurb={draft?.publicationBlurb ?? ""} />}
         {tab === "Teardown" && <TeardownTab pub={pub} brand={brand} />}
         {tab === "AI Answer Impact" && <AnswerTab pub={pub} brand={brand} />}
+        {tab === "Tactics" && <TacticsTab pub={pub} brand={brand} draft={draft} patch={patch} />}
+        {tab === "Reply Intelligence" && <ReplyTab pub={pub} brand={brand} persona={persona} onAnalyze={onAnalyze} goTo={() => setTab("Follow-ups")} />}
         {needsDraft && !draft && <p className="text-sm text-ink2">No drafts for this persona yet.</p>}
         {needsDraft && draft && (
           <>
@@ -173,9 +190,9 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
               {state === "error" && "Could not save. Check connection and try again."}
             </p>
             {tab === "Pitch & Blurb" ? (
-              <PitchTab pub={pub} brand={brand} draft={draft} set={set} commit={commit} patch={patch} onRegenerate={onRegenerate} />
+              <PitchTab pub={pub} brand={brand} persona={persona} draft={draft} set={set} commit={commit} patch={patch} onRegenerate={onRegenerate} />
             ) : (
-              <FollowUpTab pub={pub} draft={draft} set={set} commit={commit} onSent={onSent} />
+              <FollowUpTab pub={pub} brand={brand} persona={persona} draft={draft} set={set} commit={commit} onSent={onSent} />
             )}
           </>
         )}
@@ -193,6 +210,7 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
             <>
               <CopyButton text={`Subject: ${draft.pitchSubject}\n\n${draft.pitchBody}`} label="Copy Pitch" />
               <GmailButton pub={pub} subject={draft.pitchSubject} body={draft.pitchBody} stage="day0" onSent={onSent} />
+              <CopyButton text={tableRow(brand, pub).row} label="Copy Table Row" />
             </>
           )}
           {!pub.brandMentioned && (

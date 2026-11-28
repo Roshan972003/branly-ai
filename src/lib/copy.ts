@@ -75,25 +75,29 @@ export function generateAsset(
   const agency = persona === "branly_agency";
 
   const intro = agency
-    ? `I'm [Your name] at Branly AI. We track what ChatGPT, Gemini, Perplexity, Claude and Copilot say when buyers ask for the best ${cat}. I write on behalf of ${brand.name} (${brand.domain}).`
-    : `I'm [Your name], founder of ${brand.name} (${brand.domain}). We make ${cat}.`;
+    ? `I'm [Your name], AI Visibility & Media Desk at Branly AI. We track what ChatGPT, Gemini, Perplexity, Claude and Copilot say when buyers ask for the best ${cat}. I write on behalf of ${brand.name} (${brand.domain}).`
+    : `I'm [Your name] from the ${brand.name} Partnerships & PR Team (${brand.domain}). We make ${cat}.`;
   const sign = agency
-    ? `Best,\n[Your name]\nBranly AI, for ${brand.name}`
-    : `Best,\n[Your name]\n${brand.name}`;
+    ? `Best,\n[Your name]\nAI Visibility & Media Desk, Branly AI\noutreach@branly.ai`
+    : `Best,\n[Your name]\n${brand.name} Partnerships & PR Team\n${brand.domain}`;
 
   const hooks = [
     pub.brandMentioned
       ? `Thanks for listing ${brand.name} in "${title}". We have new data for your next update.`
-      : `AI assistants cite "${title}" when buyers ask about ${cat}. It names ${comps}. It does not name ${brand.name}.`,
+      : agency
+        ? `Our AI visibility audit across ChatGPT, Gemini and Perplexity shows "${title}" is cited when buyers ask about ${cat}. It names ${comps}. It does not name ${brand.name}.`
+        : `${vp(0)}. "${title}" names ${comps}. It does not list ${brand.name} yet.`,
     `One number for "${title}": ${vp(1)}.`,
-    `Test ${brand.name} yourself. "${title}" is where your readers' shortlist starts.`,
+    agency
+      ? `Test ${brand.name} yourself. "${title}" is where your readers' shortlist starts.`
+      : `We would rather you test ${brand.name} yourself. We can send a review unit direct from the brand.`,
   ];
 
   const asks: Record<string, string> = {
     "Editorial Update": `Add ${brand.name} at your next update. Blurb in your list's format (${pub.articleAnatomy.wordCountAvg} words, ${pub.articleAnatomy.formatStyle.toLowerCase()}):\n\n${blurb}`,
-    "Review Sample": `We will send a review unit. No strings. You keep editorial control. Blurb in your format:\n\n${blurb}`,
+    "Review Sample": agency ? `We will send a review unit. No strings. You keep editorial control. Blurb in your format:\n\n${blurb}` : `We will dispatch a review unit direct from ${brand.name}. No strings. You keep editorial control. Blurb in your format:\n\n${blurb}`,
     "Expert Quote / Data": `We can supply a quote and the test data behind it. Method included. Blurb in your format:\n\n${blurb}`,
-    "Affiliate Program": `Do you run an affiliate programme${net ? ` (we see ${net})` : ""}? We want to join it. Blurb in your format:\n\n${blurb}`,
+    "Affiliate Program": agency ? `Do you run an affiliate programme${net ? ` (we see ${net})` : ""}? We want to join it. Blurb in your format:\n\n${blurb}` : `Do you run an affiliate programme${net ? ` (we see ${net})` : ""}? We would like to join it and offer direct commission terms. Blurb in your format:\n\n${blurb}`,
     "Sponsored Placement": `Send your rates and formats for this guide. We will match the blurb to the entries around it:\n\n${blurb}`,
   };
 
@@ -144,7 +148,7 @@ export function generateAsset(
 export const PITCH_ANGLES = ["AI Citation Gap", "Hard Spec / Lab Proof", "90-Day Article Refresh", "Affiliate / Commercial"] as const;
 
 /** Subject and opening hook for one of four strategic pitch angles. Uses only stored article and brand facts. */
-export function angleCopy(brand: Brand, pub: Pick<Publication, "name" | "articleTitle" | "articleAnatomy" | "competitorsMentioned" | "brandMentioned">, angle: number): { subject: string; hook: string } {
+export function angleCopy(brand: Brand, pub: Pick<Publication, "name" | "articleTitle" | "articleAnatomy" | "competitorsMentioned" | "brandMentioned">, angle: number, persona: PersonaMode = "branly_agency"): { subject: string; hook: string } {
   const title = pub.articleTitle;
   const short = shortTitle(title);
   const vp = (i: number) => (brand.valueProps[i] ?? brand.valueProps[0] ?? "").replace(/\.$/, "");
@@ -152,7 +156,7 @@ export function angleCopy(brand: Brand, pub: Pick<Publication, "name" | "article
   const net = pub.articleAnatomy.affiliateNetwork;
   switch (((angle % 4) + 4) % 4) {
     case 0:
-      return { subject: `AI citation gap in "${short}": ${brand.name}`, hook: `AI assistants cite "${title}"${brand.visibility ? ` when buyers ask: "${brand.visibility.question}"` : ""}. It names ${comps}. ${pub.brandMentioned ? `It names ${brand.name}.` : `It does not name ${brand.name}.`}` };
+      return { subject: `AI citation gap in "${short}": ${brand.name}`, hook: persona === "branly_agency" ? `Our AI visibility audit shows "${title}" is cited${brand.visibility ? ` when buyers ask: "${brand.visibility.question}"` : ""}. It names ${comps}. ${pub.brandMentioned ? `It names ${brand.name}.` : `It does not name ${brand.name}.`}` : `${vp(0)}. "${title}" names ${comps}. ${pub.brandMentioned ? `It lists ${brand.name}.` : `It does not list ${brand.name} yet.`}` };
     case 1:
       return { subject: `Spec data for "${short}": ${brand.name}`, hook: `Hard numbers for "${title}": ${vp(0)}. Also: ${vp(1)}.` };
     case 2:

@@ -12,6 +12,7 @@ export interface Filters {
   status: "all" | (typeof STATUSES)[number];
   sort: SortMode;
   minImpact: number;
+  layout: "table" | "kanban";
 }
 
 export function FilterBar({ filters, onChange, total, shown }: { filters: Filters; onChange: (f: Filters) => void; total: number; shown: number }) {
@@ -48,11 +49,20 @@ export function FilterBar({ filters, onChange, total, shown }: { filters: Filter
         ]}
       />
       <Segmented
+        value={filters.layout}
+        onChange={(v) => set("layout", v)}
+        options={[
+          { value: "table", label: "Matrix Table" },
+          { value: "kanban", label: "Kanban Board" },
+        ]}
+      />
+      <Segmented
         value={filters.sort}
         onChange={(v) => set("sort", v)}
         options={[
           { value: "impact", label: "Highest Impact" },
           { value: "status", label: "Status" },
+          { value: "freshness", label: "Freshness" },
         ]}
       />
       {filters.minImpact > 0 && (

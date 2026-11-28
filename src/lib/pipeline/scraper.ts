@@ -1,6 +1,6 @@
 import type { Brand, Region } from "@/lib/types";
 import { GoogleGenAI } from "@google/genai";
-import { IN_DOMAINS } from "@/lib/ingest";
+import { IN_DOMAINS, extractBylines, type Bylines } from "@/lib/ingest";
 import { FAST_MODEL, withTimeout } from "./gemini";
 
 export interface Scrape {
@@ -10,6 +10,7 @@ export interface Scrape {
   markdown: string; // first 6,000 + last 2,000 chars
   author: string | null;
   authorEvidence: string | null;
+  bylines: Bylines;
   links: { masthead: string[]; affiliate: string[]; contact: string[] };
   region: Region;
   brandMentioned: boolean;
@@ -49,7 +50,12 @@ export async function directFetch(url: string): Promise<string> {
     .replace(/<[^>]+>/g, "")
     .replace(/&amp;/g, "&").replace(/&#39;|&rsquo;/g, "'").replace(/&quot;/g, '"')
     .replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n\n");
-  return `Title: ${title}\n\n${text}`;
+  // Meta tags and JSON-LD carry the author even when the visible page has no "By" line. Surface them as "Author:" lines.
+  const names = new Set<string>();
+  for (const m of html.matchAll(/<meta[^>]+(?:name|property)=["'](?:author|article:author)["'][^>]+content=["']([^"']+)["']/gi)) if (!/^https?:/i.test(m[1])) names.add(m[1].trim());
+  for (const m of html.matchAll(/"author"\s*:\s*(\[?\s*\{[^}]*\}(?:\s*,\s*\{[^}]*\})*\s*\]?)/g)) for (const n of m[1].matchAll(/"name"\s*:\s*"([^"]+)"/g)) names.add(n[1].trim());
+  const authors = [...names].filter((n) => /^[A-Z]/.test(n)).slice(0, 3).map((n) => `Author: ${n}`).join("\n");
+  return `Title: ${title}\n${authors ? `${authors}\n` : ""}\n${text}`;
 }
 
 /** Tier 3: ask Google Search what the page says (works for blocked or paywalled URLs). */
@@ -88,6 +94,7 @@ export async function scrapePage(url: string, brand: Brand): Promise<Scrape> {
   const { full, scrapeMethod } = await fetchArticle(url);
 
   const title = full.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? "";
+  const bylines = extractBylines(full);
   const by = full.slice(0, 4000).match(BYLINE);
   const links = { masthead: new Set<string>(), affiliate: new Set<string>(), contact: new Set<string>() };
   for (const [, text, href] of full.matchAll(/\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)/g)) {
@@ -108,8 +115,9 @@ export async function scrapePage(url: string, brand: Brand): Promise<Scrape> {
     title,
     publishedAt: full.match(/^Published Time:\s*(\S+)/m)?.[1] ?? null,
     markdown: trim(full),
-    author: by?.[1] ?? null,
-    authorEvidence: by ? by[0].trim().slice(0, 160) : null,
+    author: bylines.authors[0]?.name ?? by?.[1] ?? null,
+    authorEvidence: bylines.authors[0]?.evidence ?? (by ? by[0].trim().slice(0, 160) : null),
+    bylines,
     links: { masthead: [...links.masthead].slice(0, 5), affiliate: [...links.affiliate].slice(0, 5), contact: [...links.contact].slice(0, 3) },
     region,
     brandMentioned: has(full, brand.name.split(" ")[0]),

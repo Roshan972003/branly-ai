@@ -13,6 +13,18 @@ export const STATUSES = [
   "Follow-up #2",
   "Listed",
   "Commercial Review",
+  "Replied · Sample Requested",
+  "Replied · Proof Needed",
+  "Replied · Redirected",
+  "Replied · Locked",
+] as const;
+export const REPLY_INTENTS = [
+  "Ready to List",
+  "Review Sample Requested",
+  "Commercial / Rate Card Redirect",
+  "Needs Spec / Lab Proof",
+  "Forwarded / New Contact",
+  "Soft Brush-Off / Locked",
 ] as const;
 export const ROLES = ["Author", "Section Editor", "Affiliate / Partnerships"] as const;
 export const VERIFICATIONS = [
@@ -30,6 +42,18 @@ export type VerificationStatus = (typeof VERIFICATIONS)[number];
 export type PersonaMode = (typeof PERSONAS)[number];
 
 export const DIAGNOSES = ["Missing from answer", "Named last", "Outdated price"] as const;
+export interface LiveCheck {
+  checkedAt: string;
+  engine: string;
+  question: string;
+  mentioned: boolean;
+  /** Position of the brand among all brands the answer named (1 = first). */
+  position: number | null;
+  brandsNamed: string[];
+  answer: string;
+  sources: { title: string; url: string; domain: string; tracked: boolean }[];
+}
+
 export interface Visibility {
   question: string;
   diagnosis: (typeof DIAGNOSES)[number];
@@ -39,6 +63,9 @@ export interface Visibility {
   avgRank: number;
   sentiment: number;
   /** Illustrative inputs for the Citation Gap Upside estimate. */
+  engines?: string[];
+  /** A real measurement: one live Gemini + Google Search answer to the tracked buyer question. */
+  live?: LiveCheck;
   monthlyAnswers?: number;
   baseCtr?: number;
   /** Share of tracked answers naming each brand (the active brand and its rivals). */
@@ -66,6 +93,10 @@ export interface ArticleAnatomy {
   sourceUrl: string;
   /** ISO date the article was published or last updated, when known. */
   publishedAt?: string | null;
+  /** When the outreach status last changed. Drives follow-up due dates. */
+  statusChangedAt?: string;
+  /** How this article was found: the buyer prompt, engines and rivals from Branly tracking or the harvester. */
+  citation?: { prompt?: string; engines?: string[]; competitors?: string[]; share?: number };
   scrapeMethod?: "Jina" | "Direct Fetch" | "Search Index Fallback";
 }
 
@@ -100,6 +131,26 @@ export interface OutreachAsset {
 
 export type AssetFields = Omit<OutreachAsset, "id" | "publicationId" | "personaMode" | "updatedAt">;
 
+export interface ReplyThread {
+  id: string;
+  receivedAt: string;
+  senderName: string;
+  rawReply: string;
+  persona: PersonaMode;
+  intent: (typeof REPLY_INTENTS)[number];
+  sentiment: "Positive" | "Neutral" | "Negative";
+  winProbability: number;
+  summary: string;
+  decodedIntent: string;
+  hiddenObjections: string[];
+  recommendedMove: string;
+  routeShift: RouteType | null;
+  tailoredReply: string;
+  updatedFollowUp1: string;
+  updatedFollowUp2: string;
+  engine: "gemini" | "template";
+}
+
 export interface Publication {
   id: string;
   brandId: string;
@@ -117,6 +168,7 @@ export interface Publication {
   createdAt: string;
   contacts: Contact[];
   assets: Partial<Record<PersonaMode, OutreachAsset>>;
+  replyThreads?: ReplyThread[];
 }
 
 export interface Snapshot {

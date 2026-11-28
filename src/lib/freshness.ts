@@ -1,9 +1,9 @@
-import type { Brand, Publication } from "./types";
+import type { Brand } from "./types";
 
 export type FreshKind = "stale" | "guide" | "affiliate" | "unknown";
 export interface Freshness { kind: FreshKind; label: string; days: number | null }
 
-type P = Pick<Publication, "articleTitle" | "articleAnatomy">;
+type P = { articleTitle: string; articleAnatomy: { publishedAt?: string | null; affiliateNetwork: string | null } };
 const DAY = 86_400_000;
 
 /** Reflects the 90-day window AI engines favour. Uses the page's published date when known, else title and affiliate cues. */

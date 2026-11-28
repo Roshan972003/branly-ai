@@ -4,6 +4,7 @@ import { ExternalLink } from "lucide-react";
 import type { Brand, Publication } from "@/lib/types";
 import { isSeedId } from "@/lib/utils";
 import { Badge, VERIFY_TONE } from "./ui";
+import { ReadinessPill } from "./MarketContext";
 
 export function AuditView({ pubs, brand }: { pubs: Publication[]; brand: Brand }) {
   const contacts = pubs.flatMap((p) => p.contacts);
@@ -26,8 +27,9 @@ export function AuditView({ pubs, brand }: { pubs: Publication[]; brand: Brand }
 
   return (
     <div>
-      <h1 className="text-xl font-semibold tracking-tight">Accuracy &amp; Provenance Audit</h1>
-      <p className="mb-4 mt-0.5 text-[13px] text-ink2">{brand.name}: contacts, listing criteria and provenance</p>
+      <h1 className="text-xl font-semibold tracking-tight">Zero-Hallucination Accuracy &amp; Provenance Ledger</h1>
+      <p className="mt-0.5 text-[13px] text-ink2">{brand.name}: public-data-only contacts. Byline and author pages are Verified Public Source, editorial desks are Masthead Confirmed, and anything else stays LinkedIn-only. No email is guessed.</p>
+      <div className="mb-4 mt-3"><ReadinessPill domain={brand.domain} /></div>
       {demo && (
         <p className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">
           Seeded rows are illustrative demo data: names, emails and evidence quotes are examples, not checked against the live sites. Re-verify before sending anything.

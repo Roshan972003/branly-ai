@@ -8,16 +8,32 @@ import { TopBar } from "./TopBar";
 import { KpiStrip } from "./KpiStrip";
 import { InsightsView } from "./InsightsView";
 import { DraftingStudio } from "./DraftingStudio";
-import { Rail, VIEWS, type View } from "./Rail";
+import { Rail, viewsFor, type View } from "./Rail";
+import { PressKitView } from "./PressKitView";
+import { ActionQueue } from "./ActionQueue";
+import { BatchModal } from "./BatchModal";
+import { ShortcutsOverlay } from "./ShortcutsOverlay";
+import { actionQueue } from "@/lib/queue";
+import { weakRows } from "@/lib/health";
+import { EditorDirectory } from "./EditorDirectory";
+import { DiscoverModal } from "./DiscoverModal";
+import { ApiModal } from "./ApiModal";
 import { FilterBar, type Filters } from "./FilterBar";
 import { OutreachTable } from "./OutreachTable";
 import { Drawer } from "./drawer/Drawer";
 import { BrandModal } from "./BrandModal";
+import { BrandLauncher } from "./BrandLauncher";
 import { IngestModal } from "./IngestModal";
 import { AuditView } from "./AuditView";
+import { KanbanBoard } from "./KanbanBoard";
+import { WarRoom } from "./WarRoom";
+import { PresentView } from "./PresentView";
+import { toggleTheme } from "./ThemeToggle";
+import { notify } from "@/lib/notify";
+import type { ReplyThread } from "@/lib/types";
 import { CommandPalette, type Action } from "./CommandPalette";
 
-type Modal = "brand" | "newbrand" | "ingest" | null;
+type Modal = "brand" | "newbrand" | "ingest" | "discover" | "api" | "repair" | null;
 type BrandFields = Pick<Brand, "name" | "domain" | "category" | "competitors" | "valueProps" | "voiceGuide">;
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -33,19 +49,36 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const [brandId, setBrandId] = useState<string>(initial.brands[0]?.id ?? "");
   const brand = brands.find((b) => b.id === brandId) ?? brands[0];
   const brandPubs = useMemo(() => pubs.filter((p) => p.brandId === brand.id), [pubs, brand.id]);
-  const [persona, setPersona] = useState<PersonaMode>("branly_agency");
-  const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all", sort: "impact", minImpact: 0 });
+  const [view, setView] = useState<View>("matrix");
+  const [persona, setPersonaState] = useState<PersonaMode>("branly_agency");
+  const setPersona = useCallback((p: PersonaMode) => {
+    setPersonaState(p);
+    document.documentElement.dataset.mode = p === "branly_agency" ? "agency" : "direct";
+    setView((v) => (viewsFor(p).some((x) => x.id === v) ? v : "matrix"));
+  }, []);
+  const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all", sort: "impact", minImpact: 0, layout: "table" });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [error, setError] = useState<string | null>(null);
   const [palette, setPalette] = useState(false);
-  const [view, setView] = useState<View>("matrix");
-  const [toast, setToast] = useState<string | null>(null);
+  const [present, setPresent] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
   useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(t);
-  }, [toast]);
+    const on = (e: Event) => {
+      const id = Date.now() + Math.random();
+      setToasts((t) => [...t.slice(-3), { id, msg: (e as CustomEvent<string>).detail }]);
+      setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 3500);
+    };
+    window.addEventListener("branly-toast", on);
+    return () => window.removeEventListener("branly-toast", on);
+  }, []);
+  useEffect(() => {
+    if (!present) return;
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setPresent(false); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [present]);
 
   const patchPub = useCallback((id: string, fn: (p: Publication) => Publication) => {
     setPubs((all) => all.map((p) => (p.id === id ? fn(p) : p)));
@@ -72,8 +105,8 @@ export function Workspace({ initial }: { initial: Snapshot }) {
       const lead = how === "gmail" ? "Opened in Gmail" : "Pitch copied, contact page opened";
       if (cur && advanceStatus(cur.outreachStatus, target)) {
         void changeStatus(id, target);
-        setToast(`${lead}. ${cur.name} moved to ${target}.`);
-      } else setToast(`${lead}.`);
+        notify(`${lead}. ${cur.name} moved to ${target}.`);
+      } else notify(`${lead}.`);
     },
     [pubs, changeStatus],
   );
@@ -81,6 +114,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const verify = useCallback(async (id: string) => {
     const r = await api<{ listed: boolean; message: string; snippet?: string }>(`/api/publications/${id}/verify`, { method: "POST" });
     if (r.listed) patchPub(id, (p) => ({ ...p, brandMentioned: true, outreachStatus: "Listed" }));
+    notify(r.message);
     return r;
   }, [patchPub]);
 
@@ -89,11 +123,35 @@ export function Workspace({ initial }: { initial: Snapshot }) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPalette((o) => !o);
+      } else if (e.key === "?" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName ?? "")) {
+        setShortcuts((o) => !o);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const analyzeReply = useCallback(
+    async (id: string, text: string, sender?: string) => {
+      const r = await api<{ thread: ReplyThread; status: OutreachStatus; route: Publication["routeType"] | null }>(`/api/publications/${id}/analyze-reply`, {
+        method: "POST",
+        body: JSON.stringify({ replyText: text, senderName: sender, persona }),
+      });
+      patchPub(id, (p) => {
+        const a = p.assets[persona];
+        return {
+          ...p,
+          replyThreads: [r.thread, ...(p.replyThreads ?? [])],
+          outreachStatus: r.status,
+          routeType: r.route ?? p.routeType,
+          assets: a ? { ...p.assets, [persona]: { ...a, followUpDay4Body: r.thread.updatedFollowUp1, followUpDay9Body: r.thread.updatedFollowUp2 } } : p.assets,
+        };
+      });
+      notify(`Reply analysed: ${r.thread.intent}. Sequence rewritten.`);
+      return r;
+    },
+    [persona, patchPub],
+  );
 
   const saveAsset = useCallback(
     async (id: string, fields: AssetFields) => {
@@ -146,6 +204,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const resetDemo = useCallback(async () => {
     await api("/api/seed", { method: "POST", body: JSON.stringify({ reset: true }) });
     await refresh();
+    notify("Demo data reset: Neeman's, Minimalist and boAt reseeded");
   }, [refresh]);
 
   const visible = useMemo(() => {
@@ -162,6 +221,8 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   }, [brandPubs, filters]);
 
   const selected = pubs.find((p) => p.id === selectedId) ?? null;
+  const queueCount = useMemo(() => actionQueue(brandPubs).length, [brandPubs]);
+  const weak = useMemo(() => weakRows(brandPubs), [brandPubs]);
   const closeDrawer = useCallback(() => setSelectedId(null), []);
   const closeModal = useCallback(() => setModal(null), []);
 
@@ -180,9 +241,17 @@ export function Workspace({ initial }: { initial: Snapshot }) {
     { id: "f-gl", group: "Filter", label: "International", run: () => setFilters((f) => ({ ...f, region: "GLOBAL" })) },
     { id: "f-hi", group: "Filter", label: "High Impact 85+", run: () => setFilters((f) => ({ ...f, minImpact: 85 })) },
     { id: "o-ingest", group: "Open", label: "Ingest Cited URLs", run: () => setModal("ingest") },
-    ...VIEWS.map((v) => ({ id: `v-${v.id}`, group: "Go to", label: v.label, run: () => setView(v.id) })),
+    { id: "o-discover", group: "Open", label: "Discover More (+15 URLs)", run: () => setModal("discover") },
+    { id: "o-api", group: "Open", label: "API & Branly Webhook", run: () => setModal("api") },
+    { id: "o-keys", group: "Help", label: "Keyboard shortcuts (?)", run: () => setShortcuts(true) },
+    { id: "e-mm", group: "Export", label: "Mail-Merge CSV (public emails only)", run: () => download(`/api/export?format=mailmerge&persona=${persona}&brandId=${brand.id}`) },
+    ...brandPubs.map((p) => ({ id: `pub-${p.id}`, group: "Publication", label: `${p.name} · ${p.articleTitle.slice(0, 48)}`, run: () => { setSelectedId(p.id); setView((v) => (v === "studio" || v === "audit" ? v : v)); } })),
+    ...viewsFor(persona).map((v) => ({ id: `v-${v.id}`, group: "Go to", label: v.label, run: () => setView(v.id) })),
     { id: "e-csv", group: "Export", label: "CSV", run: () => download(`/api/export?persona=${persona}&brandId=${brand.id}`) },
-    { id: "e-pb", group: "Export", label: "Campaign Playbook", run: () => download(`/api/playbook?persona=${persona}&brandId=${brand.id}`) },
+    { id: "t-theme", group: "Theme", label: "Toggle Obsidian / Porcelain", run: toggleTheme },
+    { id: "a-brand", group: "Brand", label: "+ Add New Brand", run: () => setModal("newbrand") },
+    { id: "a-present", group: "Open", label: "Present Mode", run: () => setPresent(true) },
+    { id: "e-pb", group: "Export", label: "Executive Playbook", run: () => download(`/api/playbook?persona=${persona}&brandId=${brand.id}`) },
   ];
 
   const bench = (p: Publication) => ({
@@ -192,11 +261,21 @@ export function Workspace({ initial }: { initial: Snapshot }) {
     onVerify: () => verify(p.id),
     onSave: (f: AssetFields) => saveAsset(p.id, f),
     onRegenerate: (angle: number, note?: string) => regenerate(p.id, angle, note),
+    onAnalyze: (text: string, sender?: string) => analyzeReply(p.id, text, sender),
   });
 
   return (
     <div className="flex min-h-screen">
-      <Rail view={view} onView={(v) => { setView(v); if (v !== "matrix") closeDrawer(); }} />
+      {present ? (
+        <div className="min-w-0 flex-1">
+          <PresentView brand={brand} pubs={brandPubs} persona={persona} />
+          <button onClick={() => setPresent(false)} aria-label="Exit presentation" className="fixed right-5 top-5 z-50 rounded-full border border-hairline bg-surface/90 px-4 py-2 text-xs font-semibold shadow-lg backdrop-blur-md focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
+            Exit Presentation (Esc)
+          </button>
+        </div>
+      ) : (
+      <>
+      <Rail view={view} persona={persona} brand={brand} badges={{ queue: queueCount }} onView={(v) => { setView(v); if (v === "studio" || v === "audit") closeDrawer(); }} />
       <div className="min-w-0 flex-1 pb-16 md:pb-0">
         <TopBar
           brands={brands}
@@ -209,6 +288,9 @@ export function Workspace({ initial }: { initial: Snapshot }) {
           onIngest={() => setModal("ingest")}
           playbookHref={`/api/playbook?persona=${persona}&brandId=${brand.id}`}
           onPalette={() => setPalette(true)}
+          onApi={() => setModal("api")}
+          onDiscover={() => setModal("discover")}
+          onPresent={() => { closeDrawer(); setPresent(true); }}
         />
         <main className="mx-auto max-w-[1360px] px-4 pb-16 pt-5 sm:px-6">
           {error && (
@@ -233,42 +315,78 @@ export function Workspace({ initial }: { initial: Snapshot }) {
                 </button>
               )}
               <KpiStrip brand={brand} pubs={brandPubs} persona={persona} />
+              {weak.length > 0 && (
+                <div role="status" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-300/50 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">
+                  <span><b className="num tabular-nums">{weak.length}</b> of {brandPubs.length} articles used template drafts or have no named contact.</span>
+                  <button onClick={() => setModal("repair")} className="ml-auto font-semibold underline focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">Retry live analysis</button>
+                </div>
+              )}
+              {brandPubs.length === 0 && (
+                <div className="mt-4 rounded-2xl border border-dashed border-hairline bg-surface p-10 text-center">
+                  <p className="text-sm font-medium">No cited articles yet for {brand.name}.</p>
+                  <p className="mt-1 text-[13px] text-ink2">Find the listicles AI engines cite, or paste URLs you already know.</p>
+                  <div className="mt-3 flex justify-center gap-2">
+                    {persona === "branly_agency" && <button onClick={() => setModal("discover")} className="rounded-lg bg-brand-solid px-3 py-1.5 text-[13px] font-medium text-white focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">Discover More (+15 URLs)</button>}
+                    <button onClick={() => setModal("ingest")} className="rounded-lg border border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">{persona === "branly_agency" ? "Ingest Cited URLs" : "Add Target Articles"}</button>
+                  </div>
+                </div>
+              )}
               <FilterBar filters={filters} onChange={setFilters} total={brandPubs.length} shown={visible.length} />
-              <OutreachTable navEnabled={!selectedId && !modal && !palette} pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
+              {filters.layout === "kanban" ? (
+                <KanbanBoard pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
+              ) : (
+                <OutreachTable navEnabled={!selectedId && !modal && !palette} pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
+              )}
             </>
           )}
-          {view === "insights" && <InsightsView brand={brand} pubs={brandPubs} />}
+          {view === "queue" && <ActionQueue pubs={brandPubs} onOpen={setSelectedId} />}
+          {view === "insights" && <InsightsView brand={brand} pubs={brandPubs} onOpen={setSelectedId} onRefresh={refresh} />}
+          {view === "vault" && <PressKitView brand={brand} />}
+          {view === "directory" && <EditorDirectory pubs={brandPubs} onOpen={setSelectedId} />}
+          {view === "warroom" && <WarRoom brand={brand} pubs={brandPubs} onOpen={setSelectedId} />}
           {view === "audit" && <AuditView pubs={brandPubs} brand={brand} />}
           {view === "studio" && (
             <DraftingStudio
               pubs={visible}
               selectedId={selectedId}
               onSelect={setSelectedId}
-              {...(selected ?? visible[0] ? bench((selected ?? visible[0])!) : { brand, persona, onSent: () => {}, onVerify: async () => ({ listed: false, message: "" }), onSave: async () => {}, onRegenerate: async () => ({ engine: "", angle: "" }) })}
+              {...(selected ?? visible[0] ? bench((selected ?? visible[0])!) : { brand, persona, onSent: () => {}, onVerify: async () => ({ listed: false, message: "" }), onSave: async () => {}, onRegenerate: async () => ({ engine: "", angle: "" }), onAnalyze: async () => { throw new Error("Select a publication"); } })}
             />
           )}
         </main>
       </div>
 
-      {view === "matrix" && selected && (
+      {view !== "studio" && view !== "audit" && selected && (
         <Drawer {...bench(selected)} pub={selected} onClose={closeDrawer} onExpand={() => setView("studio")} />
       )}
-      {palette && <CommandPalette actions={actions} onClose={() => setPalette(false)} />}
-      {toast && (
-        <div role="status" className="fixed bottom-5 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-3.5 py-2 text-xs font-medium text-canvas shadow-lg">
-          {toast}
-        </div>
+      </>
       )}
+      {palette && <CommandPalette actions={actions} onClose={() => setPalette(false)} />}
+      <div aria-live="polite" className="pointer-events-none fixed bottom-5 right-5 z-[60] flex flex-col items-end gap-2">
+        {toasts.map((t) => (
+          <div key={t.id} role="status" className="anim-pop max-w-sm rounded-lg border border-hairline bg-ink px-3.5 py-2 text-xs font-medium text-canvas shadow-lg">{t.msg}</div>
+        ))}
+      </div>
       {modal === "brand" && <BrandModal key={brand.id} brand={brand} onClose={closeModal} onSave={saveBrand} onReset={resetDemo} />}
       {modal === "newbrand" && (
-        <BrandModal
-          isNew
-          brand={{ id: "", name: "", domain: "", category: "", competitors: [], valueProps: [], voiceGuide: "", createdAt: "" }}
+        <BrandLauncher
           onClose={closeModal}
-          onSave={addBrand}
+          onManual={addBrand}
+          onCreated={(b) => {
+            setBrands((all) => (all.some((x) => x.id === b.id) ? all : [...all, b]));
+            setBrandId(b.id);
+            setSelectedId(null);
+            setView("matrix");
+            setFilters((f) => ({ ...f, q: "", region: "all", route: "all", status: "all", minImpact: 0 }));
+          }}
+          onFinished={refresh}
         />
       )}
-      {modal === "ingest" && <IngestModal brandId={brand.id} onClose={closeModal} onDone={refresh} />}
+      {modal === "ingest" && <IngestModal brandId={brand.id} onClose={closeModal} onDone={refresh} title={persona === "branly_agency" ? "Ingest Cited URLs" : "Add Target Articles"} />}
+      {modal === "discover" && <DiscoverModal brandId={brand.id} brandName={brand.name} onClose={closeModal} onDone={refresh} />}
+      {modal === "repair" && <BatchModal brandId={brand.id} title="Retry live analysis" subtitle={`Re-reading ${weak.length} article${weak.length > 1 ? "s" : ""} that used template drafts or have no named contact.`} items={weak.map((w) => ({ url: w.pub.articleUrl }))} onClose={closeModal} onDone={refresh} />}
+      {shortcuts && <ShortcutsOverlay onClose={() => setShortcuts(false)} />}
+      {modal === "api" && <ApiModal brand={brand} pubs={brandPubs} onClose={closeModal} />}
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Check, Copy, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { notify } from "@/lib/notify";
 import type { RouteType, VerificationStatus } from "@/lib/types";
 
 const TONES = {
@@ -46,7 +47,7 @@ export function Button({
     <button
       {...props}
       className={cn(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
         size === "sm" ? "h-7 px-2.5 text-xs" : "h-8 px-3 text-[13px]",
         variant === "primary" && "bg-brand-solid text-white hover:bg-brand-hover",
         variant === "secondary" && "border border-hairline bg-surface text-ink hover:bg-black/[0.03]",
@@ -73,6 +74,7 @@ export function CopyButton({ text, label = "Copy", size = "sm", className }: { t
         try {
           await navigator.clipboard.writeText(text);
           setDone(true);
+          notify("Copied to clipboard");
         } catch {
           /* clipboard unavailable */
         }

@@ -16,7 +16,7 @@ const THEME_SCRIPT = `try{var t=localStorage.getItem("branly-theme");document.do
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" data-theme="dark" suppressHydrationWarning className={`${jakarta.variable} ${inter.variable} ${mono.variable} h-full`}>
+    <html lang="en" data-theme="dark" data-mode="agency" suppressHydrationWarning className={`${jakarta.variable} ${inter.variable} ${mono.variable} h-full`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

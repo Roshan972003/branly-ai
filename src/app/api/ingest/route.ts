@@ -1,44 +1,51 @@
 import { z } from "zod";
 import { getStore } from "@/db/store";
-import { ingestUrl, type Step } from "@/lib/pipeline/run";
+import { ingestBatch } from "@/lib/pipeline/batch";
 
-export const maxDuration = 300;
-const schema = z.object({ urls: z.array(z.string()).min(1).max(15), brandId: z.string(), force: z.boolean().optional() });
+export const maxDuration = 60;
 
-/** Streams one NDJSON event per step: {url, step, message?, warnings?} and a final {done:true}. */
+const item = z.object({
+  url: z.string(),
+  buyerPrompt: z.string().max(300).optional(),
+  competitorsCited: z.array(z.string()).max(20).optional(),
+  engines: z.array(z.string()).max(10).optional(),
+  citationShare: z.number().min(0).max(1).optional(),
+});
+const schema = z.object({
+  urls: z.array(z.string()).max(50).optional(),
+  items: z.array(item).max(50).optional(),
+  brandId: z.string(),
+  force: z.boolean().optional(),
+});
+
+/** Streams NDJSON per URL ({url, step}), {progress:{processed,total}}, and a final {done:true, remaining:[…]}. */
 export async function POST(req: Request) {
+  const started = Date.now();
   const parsed = schema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return Response.json({ error: "Provide 1-15 URLs and a brandId" }, { status: 400 });
+  const list = parsed.success ? [...(parsed.data.items ?? []), ...(parsed.data.urls ?? []).map((url) => ({ url }))] : [];
+  if (!parsed.success || !list.length) return Response.json({ error: "Provide 1-50 URLs (or items) and a brandId" }, { status: 400 });
 
   const store = getStore();
   const { brands, publications } = await store.getSnapshot();
   const brand = brands.find((b) => b.id === parsed.data.brandId);
   if (!brand) return Response.json({ error: "Unknown brand" }, { status: 404 });
 
+  const seen = new Set<string>();
+  const batch = list.map((i) => ({ ...i, url: i.url.trim() })).filter((i) => /^https?:\/\//i.test(i.url) && !seen.has(i.url) && seen.add(i.url));
   const known = new Map(publications.filter((p) => p.brandId === brand.id).map((p) => [p.articleUrl, p]));
-  const { force } = parsed.data;
-  const queue = [...new Set(parsed.data.urls.map((u) => u.trim()).filter(Boolean))];
   const enc = new TextEncoder();
 
   const stream = new ReadableStream({
     async start(controller) {
       const send = (o: object) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
-      const worker = async () => {
-        for (let url = queue.shift(); url; url = queue.shift()) {
-          const emit = (step: Step, d?: object) => send({ url, step, ...d });
-          try {
-            const norm = new URL(url).toString();
-            const existing = known.get(norm);
-            if (existing && !force) { emit("cached", { message: "Already analysed, 0 tokens used" }); continue; }
-            await ingestUrl(url, brand, store, emit, existing);
-          } catch (e) {
-            emit("error", { message: (e as Error).message });
-          }
-        }
-      };
-      await Promise.all([worker(), worker()]); // concurrency 2
-      send({ done: true });
-      controller.close();
+      try {
+        const { remaining } = await ingestBatch(batch, brand, store, send, { concurrency: 4, deadline: started + 45_000, force: parsed.data.force, known });
+        send({ done: true, remaining });
+      } catch (e) {
+        send({ done: true, remaining: [], fatal: (e as Error).message });
+      } finally {
+        controller.close();
+      }
     },
   });
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-cache" } });

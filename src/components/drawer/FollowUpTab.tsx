@@ -1,6 +1,8 @@
 "use client";
 
-import type { AssetFields, Publication } from "@/lib/types";
+import type { AssetFields, Brand, PersonaMode, Publication } from "@/lib/types";
+import { linkedinPack } from "@/lib/tactics";
+import { CopyButton } from "../ui";
 import { inputCls } from "../ui";
 import { Block } from "./PitchTab";
 import { GmailButton, type Stage } from "./GmailButton";
@@ -12,8 +14,9 @@ const STEPS: Step[] = [
   { stage: "day9", day: "Day 9", title: "Affiliate / commercial / sample pivot", sub: "followUpDay9Subject", body: "followUpDay9Body" },
 ];
 
-export function FollowUpTab({ pub, draft, set, commit, onSent }: { pub: Publication; draft: AssetFields; set: (k: keyof AssetFields, v: string) => void; commit: () => void; onSent: (stage: Stage, how: "gmail" | "fallback") => void }) {
+export function FollowUpTab({ pub, brand, persona, draft, set, commit, onSent }: { pub: Publication; brand: Brand; persona: PersonaMode; draft: AssetFields; set: (k: keyof AssetFields, v: string) => void; commit: () => void; onSent: (stage: Stage, how: "gmail" | "fallback") => void }) {
   return (
+    <>
     <ol className="space-y-4">
       {STEPS.map((s, i) => (
         <li key={s.day} className="relative pl-7">
@@ -32,5 +35,26 @@ export function FollowUpTab({ pub, draft, set, commit, onSent }: { pub: Publicat
         </li>
       ))}
     </ol>
+    <section className="mt-6" aria-label="LinkedIn channel">
+      <h3 className="text-[11px] font-medium uppercase tracking-wide text-ink2">LinkedIn note &amp; follow-up DM (280 characters)</h3>
+      <p className="mb-2 mt-0.5 text-[11px] text-ink2">For contacts with no public email. Nothing is sent from here.</p>
+      <ul className="space-y-3">
+        {pub.contacts.map((c) => {
+          const k = linkedinPack(brand, pub, c, persona);
+          return (
+            <li key={c.id} className="rounded-xl border border-hairline bg-surface p-3">
+              <div className="flex items-center justify-between gap-2 text-[12px]">
+                <span className="min-w-0 truncate font-medium">{c.fullName.replace(/^Unresolved:\s*/i, "")} <span className="font-normal text-ink2">· {c.roleCategory}</span></span>
+                {c.linkedinUrl && <a href={c.linkedinUrl} target="_blank" rel="noreferrer" className="shrink-0 text-[11px] text-brand hover:underline">Open LinkedIn</a>}
+              </div>
+              <div className="mt-2 flex items-start justify-between gap-2"><p className="text-[12px] leading-relaxed">{k.note}</p><CopyButton text={k.note} label="Copy note" /></div>
+              <p className="num mt-0.5 text-[10px] tabular-nums text-ink2">{k.note.length}/280</p>
+              <div className="mt-2 flex items-start justify-between gap-2 border-t border-hairline pt-2"><p className="text-[12px] leading-relaxed text-ink2">{k.dm}</p><CopyButton text={k.dm} label="Copy DM" /></div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+    </>
   );
 }

@@ -4,6 +4,10 @@ import { useState } from "react";
 import type { Brand, Publication } from "@/lib/types";
 import { lift, matrixRows, rootCauses } from "@/lib/insights";
 import { cn } from "@/lib/utils";
+import { CitationConstellation } from "./CitationConstellation";
+import { MarketContext, ReadinessPill } from "./MarketContext";
+import { LiveCheckCard } from "./LiveCheckCard";
+import { PipelineFunnel } from "./PipelineFunnel";
 
 const ENGINES = ["ChatGPT", "Gemini", "Perplexity", "Claude", "Google AI Overviews", "Google AI Mode", "Microsoft Copilot"];
 const DIAG_TONE = { "Missing from answer": "bg-red-50 text-red-700", "Named last": "bg-amber-50 text-amber-800", "Outdated price": "bg-orange-50 text-orange-800" } as const;
@@ -15,7 +19,7 @@ const Card = ({ title, children, className }: { title: string; children: React.R
   </section>
 );
 
-export function InsightsView({ brand, pubs }: { brand: Brand; pubs: Publication[] }) {
+export function InsightsView({ brand, pubs, onOpen, onRefresh }: { brand: Brand; pubs: Publication[]; onOpen: (id: string) => void; onRefresh: () => Promise<void> }) {
   const v = brand.visibility;
   const missing = pubs.filter((p) => !p.brandMentioned).length;
   const [converted, setConverted] = useState<number | null>(null);
@@ -34,6 +38,14 @@ export function InsightsView({ brand, pubs }: { brand: Brand; pubs: Publication[
           {ENGINES.map((e) => <span key={e} className="rounded-full bg-tint px-2.5 py-1 text-[11px] font-medium text-ink2">{e}</span>)}
         </div>
       </div>
+
+      <div><ReadinessPill domain={brand.domain} /></div>
+      <MarketContext />
+      <LiveCheckCard brand={brand} onRefresh={onRefresh} />
+      <PipelineFunnel pubs={pubs} />
+      <Card title="AI citation constellation">
+        <CitationConstellation brand={brand} pubs={pubs} onOpen={onOpen} />
+      </Card>
 
       {!v ? (
         <Card title="Tracking">

@@ -12,8 +12,17 @@ export function CommandPalette({ actions, onClose }: { actions: Action[]; onClos
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => ref.current?.focus(), []);
   const shown = useMemo(() => {
-    const t = q.trim().toLowerCase();
-    return t ? actions.filter((a) => `${a.group} ${a.label}`.toLowerCase().includes(t)) : actions;
+    const t = q.trim().toLowerCase().replace(/\s+/g, "");
+    if (!t) return actions;
+    /** Lower is better: substring beats an in-order subsequence; no match returns -1. */
+    const score = (h: string) => {
+      const at = h.indexOf(t);
+      if (at >= 0) return at;
+      let i = 0, gaps = 0;
+      for (const ch of h) { if (ch === t[i]) i++; else if (i) gaps++; }
+      return i === t.length ? 100 + gaps : -1;
+    };
+    return actions.map((a) => ({ a, s: score(`${a.group}${a.label}`.toLowerCase().replace(/\s+/g, "")) })).filter((x) => x.s >= 0).sort((x, y) => x.s - y.s).map((x) => x.a);
   }, [q, actions]);
   const at = Math.min(i, Math.max(shown.length - 1, 0));
   const run = (a?: Action) => { if (!a) return; onClose(); a.run(); };

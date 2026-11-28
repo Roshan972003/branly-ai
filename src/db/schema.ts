@@ -8,6 +8,7 @@ import {
   VERIFICATIONS,
   type ArticleAnatomy,
   type Visibility,
+  type ReplyThread,
 } from "@/lib/types";
 
 export const brands = pgTable("brands", {
@@ -35,6 +36,7 @@ export const publications = pgTable("publications", {
   routeType: text("route_type", { enum: ROUTES }).notNull(),
   listingCriteria: jsonb("listing_criteria").$type<string[]>().notNull().default([]),
   articleAnatomy: jsonb("article_anatomy").$type<ArticleAnatomy>().notNull(),
+  replyThreads: jsonb("reply_threads").$type<ReplyThread[]>().notNull().default([]),
   outreachStatus: text("outreach_status", { enum: STATUSES }).notNull().default("Ready to Pitch"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

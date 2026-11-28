@@ -11,9 +11,22 @@ export async function GET(req: Request) {
   const p = q.get("persona");
   const brandId = q.get("brandId");
   const persona: PersonaMode = PERSONAS.find((x) => x === p) ?? "branly_agency";
+  const format = q.get("format");
   const snap = await getStore().getSnapshot();
   const brand = snap.brands.find((b) => b.id === brandId) ?? snap.brands[0];
   const publications = snap.publications.filter((x) => x.brandId === brand?.id);
+
+  if (format === "mailmerge") {
+    const mh = ["publication", "article_url", "contact_name", "first_name", "role", "email", "verification", "linkedin", "subject", "body"];
+    const mrows = publications.flatMap((pub) => {
+      const a = pub.assets[persona];
+      return pub.contacts
+        .filter((c) => c.email && !/^unresolved/i.test(c.fullName))
+        .map((c) => [pub.name, pub.articleUrl, c.fullName, c.fullName.split(" ")[0], c.roleCategory, c.email, c.verificationStatus, c.linkedinUrl, a?.pitchSubject, a?.pitchBody.replace(/^Hi [^,]+,/, `Hi ${c.fullName.split(" ")[0]},`)]);
+    });
+    const mcsv = [mh, ...mrows].map((r) => r.map(esc).join(",")).join("\r\n");
+    return new Response("\uFEFF" + mcsv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="${(brand?.name ?? "all").toLowerCase().replace(/[^a-z0-9]+/g, "-")}-mail-merge-${persona}.csv"` } });
+  }
 
   const head = [
     "Publication", "Domain", "Region", "Article", "Article URL", "Brand mentioned", "Competitors cited",

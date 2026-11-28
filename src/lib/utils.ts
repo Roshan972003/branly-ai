@@ -1,3 +1,4 @@
+import { freshness } from "./freshness";
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
@@ -18,7 +19,7 @@ export const isSeedId = (id: string) => id.startsWith("seed_");
 
 const resolved = (c: { fullName: string }) => !/^unresolved/i.test(c.fullName);
 const CLEAR_ROUTES = ["Editorial Update", "Affiliate Program", "Review Sample"];
-const STATUS_ORDER = ["Ready to Pitch", "Day 0 Sent", "Follow-up #1", "Follow-up #2", "Listed", "Commercial Review"];
+const STATUS_ORDER = ["Ready to Pitch", "Day 0 Sent", "Follow-up #1", "Follow-up #2", "Replied · Sample Requested", "Replied · Proof Needed", "Replied · Redirected", "Replied · Locked", "Commercial Review", "Listed"];
 
 interface Scorable {
   brandMentioned: boolean;
@@ -36,11 +37,30 @@ export function impactScore(p: Scorable): number {
   return missing + contact + route + rivals;
 }
 
-export type SortMode = "impact" | "status";
+export type SortMode = "impact" | "status" | "freshness";
 
-export function sortPubs<T extends Scorable & { outreachStatus: string; name: string }>(list: T[], mode: SortMode): T[] {
+export function sortPubs<T extends Scorable & { outreachStatus: string; name: string; articleTitle: string; articleAnatomy: { publishedAt?: string | null; affiliateNetwork: string | null } }>(list: T[], mode: SortMode): T[] {
   const st = (p: T) => STATUS_ORDER.indexOf(p.outreachStatus);
-  return [...list].sort((a, b) => (mode === "status" ? st(a) - st(b) : 0) || impactScore(b) - impactScore(a) || a.name.localeCompare(b.name));
+  /** Oldest article first: the longest-stale pages are the best refresh targets. Unknown dates last. */
+  const age = (p: T) => freshness(p).days ?? -1;
+  return [...list].sort((a, b) => (mode === "status" ? st(a) - st(b) : mode === "freshness" ? age(b) - age(a) : 0) || impactScore(b) - impactScore(a) || a.name.localeCompare(b.name));
+}
+
+/** Kanban column for a status. Reply statuses sit with follow-ups unless the editor redirected to a commercial desk. */
+export const KANBAN = ["Ready to Pitch", "Day 0 Sent", "Follow-up #1 / #2", "Commercial Review", "Listed"] as const;
+export function kanbanColumn(status: string): (typeof KANBAN)[number] {
+  if (status === "Ready to Pitch" || status === "Day 0 Sent" || status === "Listed" || status === "Commercial Review") return status;
+  if (status === "Replied · Redirected") return "Commercial Review";
+  return "Follow-up #1 / #2";
+}
+
+/** Next pipeline stage for the one-click advance button. */
+export function nextStage(status: string): "Day 0 Sent" | "Follow-up #1" | "Follow-up #2" | "Listed" | null {
+  if (status === "Ready to Pitch") return "Day 0 Sent";
+  if (status === "Day 0 Sent") return "Follow-up #1";
+  if (status === "Follow-up #1") return "Follow-up #2";
+  if (status === "Follow-up #2" || status === "Commercial Review" || status.startsWith("Replied")) return "Listed";
+  return null;
 }
 
 /** Lifecycle step reached by sending a message; never moves a row backwards. */

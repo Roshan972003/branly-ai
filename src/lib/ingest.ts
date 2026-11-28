@@ -94,3 +94,30 @@ export function publicationFromUrl(rawUrl: string, brand: Brand): Publication | 
   }
   return pub;
 }
+
+const PERSON = String.raw`[A-Z][\p{L}'’.-]+(?:\s+[A-Z][\p{L}'’.-]+){1,3}`;
+const BY = new RegExp(String.raw`(?:^|\n)[\s*_#>-]*(?:By|BY|Written by|Words by|Text by|Author:?)\s+\[?(${PERSON})((?:\s*(?:,|&|and)\s+\[?${PERSON})*)`, "gu");
+const EDITED = new RegExp(String.raw`(?:^|\n)[\s*_#>-]*(?:Edited by|Editor:?|Reviewed by)\s+\[?(${PERSON})`, "u");
+const NOT_A_PERSON = /^(staff|admin|team|editor|editorial|desk|contributor|guest|sponsored|brand|press|news)\b|\d/i;
+
+export interface Bylines { authors: { name: string; evidence: string }[]; editor: { name: string; evidence: string } | null }
+
+/**
+ * Reads author and editor bylines straight from the page text already fetched (Jina markdown or flattened HTML).
+ * No network call, no model. Handles "By A", "By A and B", "Author: A" (also injected from meta and JSON-LD) and "Edited by".
+ */
+export function extractBylines(text: string): Bylines {
+  const head = text.slice(0, 5000);
+  const seen = new Set<string>();
+  const authors: Bylines["authors"] = [];
+  for (const m of head.matchAll(BY)) {
+    const names = [m[1], ...(m[2] ? m[2].split(/\s*(?:,|&|\band\b)\s*/u).map((x) => x.replace(/^\[/, "").trim()).filter(Boolean) : [])];
+    for (const n of names) {
+      if (NOT_A_PERSON.test(n) || seen.has(n.toLowerCase())) continue;
+      seen.add(n.toLowerCase());
+      authors.push({ name: n, evidence: m[0].replace(/[\[\]*_#>]/g, "").trim().slice(0, 160) });
+    }
+  }
+  const e = head.match(EDITED);
+  return { authors: authors.slice(0, 3), editor: e && !NOT_A_PERSON.test(e[1]) ? { name: e[1], evidence: e[0].replace(/[\[\]*_#>]/g, "").trim().slice(0, 160) } : null };
+}

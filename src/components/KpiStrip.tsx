@@ -2,6 +2,7 @@
 
 import type { Brand, PersonaMode, Publication } from "@/lib/types";
 import { routeGroup } from "@/lib/utils";
+import { lift } from "@/lib/insights";
 
 function Card({ label, children, foot }: { label: string; children: React.ReactNode; foot?: React.ReactNode }) {
   return (
@@ -35,6 +36,31 @@ export function KpiStrip({ brand, pubs, persona }: { brand: Brand; pubs: Publica
   pubs.forEach((p) => mix[routeGroup(p.routeType)]++);
 
   const ready = pubs.filter((p) => p.assets[persona]).length;
+
+  if (persona === "brand_direct") {
+    const ready = pubs.filter((p) => p.contacts.some((c) => !/^unresolved/i.test(c.fullName) && c.verificationStatus !== "Needs Manual LinkedIn")).length;
+    const editors = contacts.filter((c) => !/^unresolved/i.test(c.fullName) && c.verificationStatus !== "Needs Manual LinkedIn" && c.roleCategory !== "Affiliate / Partnerships").length;
+    const samples = pubs.filter((p) => p.routeType === "Review Sample").length;
+    const deals = pubs.filter((p) => p.routeType === "Affiliate Program" || p.routeType === "Sponsored Placement").length;
+    const up = lift(brand, pubs, missing);
+    return (
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card label={`Publications Missing ${brand.name.split(" ")[0]}`} foot="Direct PR and listicle opportunities">
+          <Num>{missing}</Num> <span className="text-sm text-ink2">of {total} cited articles</span>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/[0.06]"><div className="h-full rounded-full bg-amber-500" style={{ width: `${total ? (missing / total) * 100 : 0}%` }} /></div>
+        </Card>
+        <Card label="Editors Ready to Pitch" foot="Verified decision-makers and writers">
+          <Num>{editors}</Num> <span className="text-sm text-ink2">editors across {ready} publications</span>
+        </Card>
+        <Card label="Samples & Affiliate Deals" foot="Product seeding plus commercial placements">
+          <div className="flex items-baseline gap-4"><Num>{samples}</Num><span className="text-ink2">samples</span><Num>{deals}</Num><span className="text-ink2">deals</span></div>
+        </Card>
+        <Card label="Est. Monthly Referral Clicks" foot={brand.visibility ? "High-intent shopper traffic, from demo inputs" : "Needs a tracked buyer question"}>
+          <Num>+{up.clicks.toLocaleString("en-IN")}</Num> <span className="text-sm text-ink2">clicks / month</span>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -83,8 +109,8 @@ export function KpiStrip({ brand, pubs, persona }: { brand: Brand; pubs: Publica
         </div>
       </Card>
 
-      <Card label="Outreach Readiness" foot="Each includes Day 0, Day 4 and Day 9 messages">
-        <Num>{ready}</Num> <span className="text-sm text-ink2 tabular-nums">tailored pitches &amp; {ready * 3} sequence messages ready</span>
+      <Card label="Projected AI Visibility Lift" foot={brand.visibility ? "Category share across 7 AI engines, from demo inputs" : "Needs a tracked buyer question"}>
+        <Num>+{lift(brand, pubs, missing).pts}%</Num> <span className="text-sm text-ink2">category share · {ready} sequences ready</span>
       </Card>
     </div>
   );

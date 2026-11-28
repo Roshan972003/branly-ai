@@ -2,9 +2,12 @@
 
 import { useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import type { AssetFields, Brand, Publication } from "@/lib/types";
+import type { AssetFields, Brand, PersonaMode, Publication } from "@/lib/types";
 import { freshness, freshnessHook, insertHook } from "@/lib/freshness";
 import { Extractability } from "./Extractability";
+import { archetype, tableRow, topSummaryHook } from "@/lib/tactics";
+import { slotHook } from "./TacticsTab";
+import { notify } from "@/lib/notify";
 import { ANGLES, PITCH_ANGLES, angleCopy, applyHook } from "@/lib/copy";
 import { wordCount } from "@/lib/utils";
 import { Badge, Button, CopyButton, inputCls } from "../ui";
@@ -33,8 +36,8 @@ export function Block({ label, meta, action, copy, children }: { label: string; 
 }
 
 export function PitchTab({
-  pub, brand, draft, set, commit, patch, onRegenerate,
-}: Props & { pub: Publication; brand: Brand; onRegenerate: (angle: number, note?: string) => Promise<{ engine: string; angle: string }> }) {
+  pub, brand, persona, draft, set, commit, patch, onRegenerate,
+}: Props & { pub: Publication; brand: Brand; persona: PersonaMode; onRegenerate: (angle: number, note?: string) => Promise<{ engine: string; angle: string }> }) {
   const [angle, setAngle] = useState(0);
   const [strategy, setStrategy] = useState<number | null>(null);
   const hookRef = useRef<string | null>(null);
@@ -45,7 +48,7 @@ export function PitchTab({
   const words = wordCount(draft.publicationBlurb);
 
   const pick = (i: number) => {
-    const { subject, hook } = angleCopy(brand, pub, i);
+    const { subject, hook } = angleCopy(brand, pub, i, persona);
     patch({ pitchSubject: subject, pitchBody: applyHook(draft.pitchBody, hook, hookRef.current) });
     hookRef.current = hook;
     setStrategy(i);
@@ -113,6 +116,18 @@ export function PitchTab({
         </button>
       </div>
 
+      <div className="rounded-lg bg-tint px-3 py-2 text-[12px]">
+        <b>{archetype(pub).name}.</b> <span className="text-ink2">{archetype(pub).tip}</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => { patch({ pitchBody: applyHook(draft.pitchBody, topSummaryHook(brand, pub), null) }); notify("Top summary box request added"); }} className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none" title="44.2% of ChatGPT citations come from the top 30% of a page">
+          Request Top Summary Box Placement
+        </button>
+        <button type="button" onClick={() => { const h = slotHook(brand, pub); patch({ pitchSubject: h.subject, pitchBody: applyHook(draft.pitchBody, h.hook, null) }); notify("Slot takeover angle applied"); }} className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
+          Apply Slot Takeover Angle
+        </button>
+      </div>
+
       <Block label="Subject line" copy={draft.pitchSubject}>
         <input className={inputCls} value={draft.pitchSubject} onChange={(e) => set("pitchSubject", e.target.value)} onBlur={commit} aria-label="Subject line" />
       </Block>
@@ -127,6 +142,23 @@ export function PitchTab({
         <textarea className={`${inputCls} min-h-[110px] leading-relaxed`} value={draft.publicationBlurb} onChange={(e) => set("publicationBlurb", e.target.value)} onBlur={commit} aria-label="Product blurb" />
         <Extractability blurb={draft.publicationBlurb} pub={pub} brand={brand} />
       </Block>
+      <TableRowBlock brand={brand} pub={pub} />
     </div>
+  );
+}
+
+function TableRowBlock({ brand, pub }: { brand: Brand; pub: Publication }) {
+  const [html, setHtml] = useState(false);
+  const t = tableRow(brand, pub);
+  const text = html ? t.html : `${t.header}\n|---|---|---|---|---|\n${t.row}`;
+  return (
+    <Block
+      label="Comparison table row · +34% Gemini lift"
+      copy={html ? t.html : t.row}
+      meta={<button type="button" onClick={() => setHtml((h) => !h)} className="text-[11px] font-medium text-brand hover:underline focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">{html ? "Markdown" : "HTML"}</button>}
+    >
+      <pre className="overflow-x-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed">{text}</pre>
+      <p className="mt-1.5 text-[10px] text-ink2">Built from the brand&apos;s proof points. Match the column order of the article&apos;s own table.</p>
+    </Block>
   );
 }

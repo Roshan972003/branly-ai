@@ -5,6 +5,7 @@ import { ExternalLink, FileText, ShieldAlert, ShieldCheck } from "lucide-react";
 import { STATUSES, type Contact, type OutreachStatus, type Publication } from "@/lib/types";
 import { cn, impactScore } from "@/lib/utils";
 import { freshness } from "@/lib/freshness";
+import { engineBias, fanOut, timing } from "@/lib/tactics";
 import { Badge, CopyButton, LinkedInIcon, Monogram, ROUTE_TONE } from "./ui";
 
 const STATUS_DOT: Record<OutreachStatus, string> = {
@@ -14,6 +15,10 @@ const STATUS_DOT: Record<OutreachStatus, string> = {
   "Follow-up #2": "bg-amber-500",
   Listed: "bg-emerald-500",
   "Commercial Review": "bg-orange-500",
+  "Replied · Sample Requested": "bg-emerald-500",
+  "Replied · Proof Needed": "bg-amber-400",
+  "Replied · Redirected": "bg-orange-500",
+  "Replied · Locked": "bg-red-500",
 };
 
 function ContactLine({ c }: { c: Contact }) {
@@ -132,10 +137,12 @@ export function OutreachTable({
                         <span className="text-[13px] font-semibold">{p.name}</span>
                         <Badge>{p.region}</Badge>
                         {p.brandMentioned && <Badge tone="emerald">Listed</Badge>}
+                        {!!p.replyThreads?.length && <Badge tone="emerald">Reply Analyzed</Badge>}
                         <span className="num text-[10px] font-semibold tabular-nums text-brand" title="AI Impact Score: missing brand 40, verified contact 30, clear route 20, rivals cited 10">Impact {impactScore(p)}</span>
                       </div>
                       <div className="text-[11px] text-ink2">{p.domain}</div>
                       <div className={cn("mt-0.5 text-[10px] font-medium", freshness(p).kind === "stale" ? "text-amber-700" : "text-ink2")}>{freshness(p).label}</div>
+                      <div className="text-[10px] text-ink2">{timing(p).label} · {engineBias(p).label}</div>
                       <a
                         href={p.articleUrl}
                         target="_blank"
@@ -153,6 +160,11 @@ export function OutreachTable({
                           ))}
                         </div>
                       )}
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {fanOut(p).map((f) => (
+                          <span key={f} className="rounded border border-hairline px-1.5 py-px text-[10px] text-ink2">{f}</span>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </td>
