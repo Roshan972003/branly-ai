@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Compass, Download, Plug, FileText, Keyboard, MoreHorizontal, Pencil, Plus, Presentation, Search, Code2, Upload } from "lucide-react";
+import { Check, ChevronDown, Compass, Download, LogOut, Plug, FileText, Keyboard, MoreHorizontal, Pencil, Plus, Presentation, Search, Code2, Upload } from "lucide-react";
 import type { Brand, PersonaMode } from "@/lib/types";
 import { Button } from "./ui";
 import { ThemeToggle } from "./ThemeToggle";
@@ -47,8 +47,9 @@ function Menu({ label, icon, items, primary, iconOnly }: { label: string; icon: 
 }
 
 export function TopBar({
-  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onApi, onDiscover, playbookHref, csvHref, mailHref, onShortcuts, onPalette, onPresent, full, onFull, onIntegrations,
+  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onApi, onDiscover, playbookHref, csvHref, mailHref, onShortcuts, onPalette, onPresent, full, onFull, onIntegrations, onSignOut,
 }: {
+  onSignOut?: () => void;
   onIntegrations: () => void;
   full: boolean;
   onFull: (f: boolean) => void;
@@ -172,6 +173,7 @@ export function TopBar({
               { label: "Download mail-merge CSV", hint: "Public emails only", icon: <Download className="size-3.5" />, href: mailHref },
               { label: "Integrations", hint: "Slack, calendar, Branly, AI engines", icon: <Plug className="size-3.5" />, run: onIntegrations },
               ...(agency ? [{ label: "API & Branly webhook", hint: "Connect Branly's tracker", icon: <Code2 className="size-3.5" />, run: onApi }] : []),
+              ...(onSignOut ? [{ label: "Sign out", hint: "End this session", icon: <LogOut className="size-3.5" />, run: onSignOut }] : []),
               { label: "Keyboard shortcuts", hint: "Press ? any time", icon: <Keyboard className="size-3.5" />, run: onShortcuts },
             ]}
           />

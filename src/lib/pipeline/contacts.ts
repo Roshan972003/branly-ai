@@ -31,6 +31,22 @@ const json = async (url: string, init: RequestInit, ms = 8_000) => {
   return res.json();
 };
 
+/** Hunter call that falls back to HUNTER_API_KEY_2 when the first key is out of quota or rejected. */
+async function hunterGet(path: string, ms: number) {
+  const keys = [process.env.HUNTER_API_KEY, process.env.HUNTER_API_KEY_2].filter((k): k is string => !!k);
+  if (!keys.length) throw new Error(NOT_SET("HUNTER_API_KEY", "public email lookup"));
+  let err: unknown;
+  for (const k of keys) {
+    try {
+      return await json(`https://api.hunter.io/v2/${path}${path.includes("?") ? "&" : "?"}api_key=${k}`, {}, ms);
+    } catch (e) {
+      err = e;
+      if (!/ 4(01|03|29)$/.test((e as Error).message)) throw e;
+    }
+  }
+  throw err;
+}
+
 interface Serp { organic?: { link: string; snippet?: string }[] }
 const ROLES: RoleCategory[] = ["Author", "Section Editor", "Affiliate / Partnerships"];
 const gPerson = z.object({
@@ -165,9 +181,7 @@ linkedinUrl must be a linkedin.com/in/ URL or null. sourcePageUrl is the public 
   // (D) Hunter: only emails with a public source; guessed emails are never exposed
   type H = { value: string; confidence: number; first_name?: string; last_name?: string; position?: string; sources?: { uri: string; extracted_on?: string }[] };
   const hunter = async (): Promise<H[]> => {
-    const key = process.env.HUNTER_API_KEY;
-    if (!key) throw new Error(NOT_SET("HUNTER_API_KEY", "public email lookup"));
-    const d = await json(`https://api.hunter.io/v2/domain-search?domain=${encodeURIComponent(domain)}&limit=5&api_key=${key}`, {}, 4_000); // Hunter is capped at 4s
+    const d = await hunterGet(`domain-search?domain=${encodeURIComponent(domain)}&limit=5`, 4_000); // Hunter is capped at 4s
     return ((d.data?.emails ?? []) as H[]).filter((e) => e.sources?.length && e.first_name && e.last_name);
   };
 
@@ -199,7 +213,7 @@ linkedinUrl must be a linkedin.com/in/ URL or null. sourcePageUrl is the public 
   const seenWarn = new Set<string>();
   for (const [label, r] of [["Masthead", m], ["Serper", s], ["Gemini search", g], ["Hunter", h]] as const) {
     if (r.status !== "rejected") continue;
-    const msg = r.reason instanceof Error && /not set|timed out/.test(r.reason.message) ? r.reason.message : `${label} step failed: ${r.reason?.message ?? r.reason}`;
+    const msg = r.reason instanceof Error && /not set|timed out/.test(r.reason.message) ? r.reason.message : / 429$/.test(r.reason?.message ?? "") ? `${label} quota is used up for now, so the email finder is off. Page bylines and profile pages still work.` : `${label} step failed: ${r.reason?.message ?? r.reason}`;
     if (!seenWarn.has(msg)) { seenWarn.add(msg); warnings.push(msg); }
   }
 
@@ -251,5 +265,75 @@ linkedinUrl must be a linkedin.com/in/ URL or null. sourcePageUrl is the public 
       }));
     }
   }
+  // Where no named person or form was found, point at the publication's real contact or advertising page.
+  if (!form && [...found.values()].some((c) => !c.contactFormUrl)) {
+    let probe = cache?.get(`${root}#form`);
+    if (!probe) { probe = Promise.allSettled([findContactPage(domain)]) as Promise<PromiseSettledResult<unknown>[]>; cache?.set(`${root}#form`, probe); }
+    const r = (await probe)[0] as PromiseSettledResult<string | null> | undefined;
+    const page = r?.status === "fulfilled" ? r.value : null;
+    if (page) for (const [role, c] of found) if (!c.contactFormUrl) found.set(role, { ...c, contactFormUrl: page });
+  }
+  // Find the person's address: their profile page on the publication, then Hunter's email finder (labelled unverified).
+  for (const [role, c] of found) {
+    if (c.email || /^unresolved|desk$/i.test(c.fullName)) continue;
+    const prof = await profileContacts(c.fullName, scrape.markdown, domain);
+    let next: ResolvedContact = { ...c, email: prof.email ?? c.email, linkedinUrl: prof.linkedin ?? c.linkedinUrl };
+    if (prof.email) next = { ...next, verificationStatus: "Verified Public Source", provenanceUrl: prof.page!, provenanceSnippet: `Email listed on ${c.fullName}'s public profile page`, confidenceScore: Math.max(c.confidenceScore, 85) };
+    else {
+      const f = await finderEmail(domain, c.fullName);
+      if (f) next = { ...next, email: f.email, verificationStatus: f.source ? "Verified Public Source" : "Likely Address (Unverified)", provenanceUrl: f.source ?? c.provenanceUrl, provenanceSnippet: f.source ? `Email found on a public page via Hunter` : `Address inferred by Hunter's pattern match for ${domain} (${f.score}% confidence). Not confirmed on a public page; check before sending.`, confidenceScore: Math.max(c.confidenceScore, Math.min(f.score, 70)) };
+    }
+    found.set(role, next);
+  }
   return { contacts: ROLES.map((r) => found.get(r)!), warnings };
+}
+
+/** Hunter email finder for a named person. Returns a public source when Hunter has one; otherwise the address is only a pattern match. */
+async function finderEmail(domain: string, fullName: string): Promise<{ email: string; score: number; source?: string } | null> {
+  const [first, ...rest] = fullName.split(/\s+/);
+  const last = rest.join(" ");
+  if (!(process.env.HUNTER_API_KEY || process.env.HUNTER_API_KEY_2) || !first || !last) return null;
+  try {
+    const d = await hunterGet(`email-finder?domain=${encodeURIComponent(domain)}&first_name=${encodeURIComponent(first)}&last_name=${encodeURIComponent(last)}`, 4_000);
+    const e = d.data?.email as string | null;
+    const score = Number(d.data?.score ?? 0);
+    return e && score >= 50 ? { email: e, score, source: d.data?.sources?.[0]?.uri } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The author's profile page, found from the name's link in the article. Reads a public mailto and LinkedIn link only. */
+export async function profileContacts(name: string, markdown: string, domain: string): Promise<{ email?: string; linkedin?: string; page?: string }> {
+  const esc = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const url = markdown.match(new RegExp(`\\[${esc}\\]\\((https?://[^)\\s]+)\\)`))?.[1];
+  if (!url) return {};
+  try {
+    const u = new URL(url);
+    if (u.hostname.replace(/^www\./, "").split(".").slice(-2).join(".") !== domain.split(".").slice(-2).join(".")) return {};
+    const html = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36" }, signal: AbortSignal.timeout(4_000) }).then((r) => (r.ok ? r.text() : ""));
+    const email = html.match(/mailto:([\w.+-]+@[\w-]+(?:\.[\w-]+)+)/i)?.[1];
+    const li = html.match(/https?:\/\/(?:[\w-]+\.)?linkedin\.com\/in\/[\w%-]+/i)?.[0];
+    return { email, linkedin: li && slugMatches(li, name) ? li : undefined, page: email || li ? url : undefined };
+  } catch {
+    return {};
+  }
+}
+
+const CONTACT_PATHS = ["/contact", "/contact-us", "/contact-us/", "/about/contact", "/advertise", "/advertise-with-us", "/write-for-us", "/about"];
+
+/** First real contact or advertising page on the site. A page counts only if it loads without redirecting somewhere unrelated. */
+async function findContactPage(domain: string): Promise<string | null> {
+  const base = `https://${domain}`;
+  const results = await Promise.all(CONTACT_PATHS.map(async (path) => {
+    try {
+      const res = await fetch(base + path, { redirect: "follow", headers: { "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/124 Safari/537.36" }, signal: AbortSignal.timeout(3_000) });
+      const final = new URL(res.url);
+      const stayed = final.hostname.replace(/^www\./, "").endsWith(domain.replace(/^www\./, "")) && /contact|advertis|write|about/i.test(final.pathname);
+      return res.ok && stayed ? res.url : null;
+    } catch {
+      return null;
+    }
+  }));
+  return results.find(Boolean) ?? null;
 }

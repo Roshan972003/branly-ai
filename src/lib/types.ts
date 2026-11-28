@@ -30,6 +30,7 @@ export const ROLES = ["Author", "Section Editor", "Affiliate / Partnerships"] as
 export const VERIFICATIONS = [
   "Verified Public Source",
   "Masthead Confirmed",
+  "Likely Address (Unverified)",
   "Needs Manual LinkedIn",
 ] as const;
 export const PERSONAS = ["branly_agency", "brand_direct"] as const;
@@ -106,7 +107,7 @@ export interface ArticleAnatomy {
   statusChangedAt?: string;
   /** How this article was found: the buyer prompt, engines and rivals from Branly tracking or the harvester. */
   citation?: { prompt?: string; engines?: string[]; competitors?: string[]; share?: number };
-  scrapeMethod?: "Jina" | "Direct Fetch" | "Search Index Fallback";
+  scrapeMethod?: "Jina" | "Direct Fetch" | "URL Context" | "Search Index Fallback";
 }
 
 export interface Contact {

@@ -69,6 +69,12 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const [shortcuts, setShortcuts] = useState(false);
   const [demo, setDemo] = useState(false);
   const [full, setFull] = useState(true);
+  const [authOn, setAuthOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/integrations/status").then((r) => (r.ok ? r.json() : null)).then((s: { authEnabled?: boolean } | null) => live && setAuthOn(!!s?.authEnabled)).catch(() => {});
+    return () => { live = false; };
+  }, []);
   const [toasts, setToasts] = useState<{ id: number; msg: string }[]>([]);
   useEffect(() => {
     const on = (e: Event) => {
@@ -108,11 +114,11 @@ export function Workspace({ initial }: { initial: Snapshot }) {
     (id: string, stage: Stage, how: "gmail" | "fallback") => {
       const target = ({ day0: "Day 0 Sent", day4: "Follow-up #1", day9: "Follow-up #2" } as const)[stage];
       const cur = pubs.find((p) => p.id === id);
-      const lead = how === "gmail" ? "Opened in Gmail" : "Pitch copied, contact page opened";
+      const lead = how === "gmail" ? "" : "Pitch copied, contact page opened. ";
       if (cur && advanceStatus(cur.outreachStatus, target)) {
         void changeStatus(id, target);
-        notify(`${lead}. ${cur.name} moved to ${target}.`);
-      } else notify(`${lead}.`);
+        notify(`${lead}${cur.name} moved to ${target}.`);
+      } else if (how !== "gmail") notify(lead.trim());
     },
     [pubs, changeStatus],
   );
@@ -367,6 +373,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
           full={full}
           onFull={setFull}
           onIntegrations={() => setModal("integrations")}
+          onSignOut={authOn ? () => { void fetch("/api/auth/logout", { method: "POST" }).finally(() => window.location.href = "/login"); } : undefined}
           onPalette={() => setPalette(true)}
           onApi={() => setModal("api")}
           onDiscover={() => setModal("discover")}

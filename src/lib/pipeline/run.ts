@@ -10,9 +10,10 @@ import { scrapePage, type Scrape } from "./scraper";
 export type Step = "scraping" | "contacts" | "analyzing" | "saved" | "cached" | "error";
 export type Emit = (step: Step, detail?: { message?: string; warnings?: string[] }) => void;
 
-/** Hard caps per stage so one slow site can never stall a batch: 12s to read the page, 12s for contacts, 28s for copy. */
-const STAGE_MS = 12_000;
-const COPY_MS = 28_000;
+/** Hard caps per stage so one slow site can never stall a batch: 26s to read the page, 8s for contacts, 20s for copy. */
+const READ_MS = 26_000;
+const CONTACT_MS = 8_000;
+const COPY_MS = 20_000;
 
 export interface IngestMeta { buyerPrompt?: string; engines?: string[]; competitorsCited?: string[]; citationShare?: number }
 
@@ -35,7 +36,7 @@ export async function ingestUrl(rawUrl: string, brand: Brand, store: Store, emit
   emit("scraping");
   let scrape: Scrape;
   try {
-    scrape = await withTimeout(scrapePage(pub.articleUrl, brand), STAGE_MS, "Page read");
+    scrape = await withTimeout(scrapePage(pub.articleUrl, brand), READ_MS, "Page read");
   } catch (e) {
     // The site blocked us or was too slow. Keep the article in the workspace with template drafts instead of failing.
     pub.competitorsMentioned = [...new Set(extra.meta?.competitorsCited ?? [])];
@@ -56,7 +57,7 @@ export async function ingestUrl(rawUrl: string, brand: Brand, store: Store, emit
   const warnings: string[] = [];
   let contacts = pub.contacts.map(({ id, publicationId, ...c }) => (void id, void publicationId, c));
   try {
-    const r = await withTimeout(resolveContacts({ domain: pub.domain, publicationName: pub.name, articleUrl: pub.articleUrl, scrape, topic: pub.articleTitle, cache: extra.cache }), STAGE_MS, "Contact lookup");
+    const r = await withTimeout(resolveContacts({ domain: pub.domain, publicationName: pub.name, articleUrl: pub.articleUrl, scrape, topic: pub.articleTitle, cache: extra.cache }), CONTACT_MS, "Contact lookup");
     contacts = r.contacts;
     warnings.push(...r.warnings);
   } catch (e) {

@@ -1,3 +1,4 @@
+import { extractBylines } from "../src/lib/ingest";
 import { itemsFromCsv, parseCsv } from "../src/lib/client-ingest";
 import { impactScore, sortPubs, advanceStatus, kanbanColumn, nextStage } from "../src/lib/utils";
 import { actionQueue } from "../src/lib/queue";
@@ -122,5 +123,7 @@ eq("rankBrands absent", rankBrands("Only Nike here.", "Neeman's", ["Nike"]).ment
 const api = openApi("https://x.test") as { openapi: string; paths: Record<string, unknown> };
 eq("openapi version", api.openapi, "3.1.0");
 for (const path of ["/api/snapshot", "/api/ingest", "/api/integrations/branly-sync", "/api/calendar", "/api/playbook", "/api/brands/{id}/integrations"]) truthy("openapi has " + path, api.paths[path]);
+eq("inline editor credit gives author", extractBylines("For this article, CNN Underscored fashion and beauty editor [Sophie Shaw](https://www.cnn.com/cnn-underscored/about/sophie-shaw) asked dermatologists").authors[0]?.name, "Sophie Shaw");
+eq("role link with name slug gives author", extractBylines("I — a [beauty editor](https://www.cnn.com/cnn-underscored/about/sophie-shaw) — tested").authors[0]?.name, "Sophie Shaw");
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

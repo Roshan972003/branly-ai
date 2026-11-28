@@ -30,7 +30,7 @@ export function KpiStrip({ brand, pubs, persona }: { brand: Brand; pubs: Publica
   const count = (s: string) => contacts.filter((c) => c.verificationStatus === s).length;
   const verified = count("Verified Public Source");
   const masthead = count("Masthead Confirmed");
-  const manual = count("Needs Manual LinkedIn");
+  const manual = contacts.length - verified - masthead;
 
   const mix = { Editorial: 0, "Affiliate / Commercial": 0, "Review Unit": 0 };
   pubs.forEach((p) => mix[routeGroup(p.routeType)]++);

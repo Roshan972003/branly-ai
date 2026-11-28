@@ -18,6 +18,7 @@ export function AuditView({ pubs, brand }: { pubs: Publication[]; brand: Brand }
     ["Contacts audited", contacts.length],
     ["Verified Public Source", n("Verified Public Source")],
     ["Masthead Confirmed", n("Masthead Confirmed")],
+    ["Likely Address (Unverified)", n("Likely Address (Unverified)")],
     ["Needs Manual LinkedIn", n("Needs Manual LinkedIn")],
     ["With evidence + source URL", `${withEvidence}/${contacts.length}`],
     ["Avg. confidence", avg],

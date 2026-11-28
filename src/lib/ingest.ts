@@ -118,6 +118,25 @@ export function extractBylines(text: string): Bylines {
       authors.push({ name: n, evidence: m[0].replace(/[\[\]*_#>]/g, "").trim().slice(0, 160) });
     }
   }
+  // Inline credit with a profile link, e.g. "CNN Underscored beauty editor [Sophie Shaw](https://…)".
+  const inline = new RegExp(String.raw`\b(?:writer|editor|reporter|reviewer|contributor|journalist)[ \t]+\[(${PERSON})\]\(https?://`, "gu");
+  for (const m of text.slice(0, 8000).matchAll(inline)) {
+    const n = m[1].trim();
+    if (NOT_A_PERSON.test(n) || seen.has(n.toLowerCase())) continue;
+    seen.add(n.toLowerCase());
+    authors.push({ name: n, evidence: m[0].replace(/[\[\]*_#>]/g, "").replace(/\(https?:\/\/$/, "").trim().slice(0, 160) });
+  }
+  // Profile link: the first link to an author/about/profile page whose text is a person's name, or a role whose URL slug is a two-word name.
+  if (!authors.length) {
+    const link = /\[([^\]\n]{2,40})\]\((https?:\/\/[^)\s]*\/(?:authors?|about|profiles?|people|staff|contributors?|team|bio)\/([a-z]+-[a-z]+)\/?)\)/giu;
+    for (const m of text.slice(0, 40000).matchAll(link)) {
+      const named = new RegExp(`^${PERSON}$`, "u").test(m[1].trim()) && !NOT_A_PERSON.test(m[1]);
+      const name = named ? m[1].trim() : /\b(?:writer|editor|reporter|reviewer|contributor)\b/i.test(m[1]) ? m[3].split("-").map((w) => w[0].toUpperCase() + w.slice(1)).join(" ") : "";
+      if (!name || NOT_A_PERSON.test(name)) continue;
+      authors.push({ name, evidence: `Profile page linked from the article: ${m[2]}`.slice(0, 160) });
+      break;
+    }
+  }
   const e = head.match(EDITED);
   return { authors: authors.slice(0, 3), editor: e && !NOT_A_PERSON.test(e[1]) ? { name: e[1], evidence: e[0].replace(/[\[\]*_#>]/g, "").trim().slice(0, 160) } : null };
 }

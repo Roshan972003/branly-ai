@@ -34,6 +34,7 @@ export const ROUTE_TONE: Record<RouteType, Tone> = {
 export const VERIFY_TONE: Record<VerificationStatus, Tone> = {
   "Verified Public Source": "emerald",
   "Masthead Confirmed": "blue",
+  "Likely Address (Unverified)": "amber",
   "Needs Manual LinkedIn": "amber",
 };
 

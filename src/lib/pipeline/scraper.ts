@@ -3,6 +3,7 @@ import { GoogleGenAI } from "@google/genai";
 import { IN_DOMAINS, extractBylines, type Bylines } from "@/lib/ingest";
 import { mentionsBrand } from "@/lib/mention";
 import { FAST_MODEL, withTimeout } from "./gemini";
+import { extractJson } from "@/lib/json";
 
 export interface Scrape {
   scrapeMethod: NonNullable<import("@/lib/types").ArticleAnatomy["scrapeMethod"]>;
@@ -60,6 +61,30 @@ export async function directFetch(url: string): Promise<string> {
   return `Title: ${title}\nFinal URL: ${res.url}\n${authors ? `${authors}\n` : ""}\n${text}`;
 }
 
+/**
+ * Tier 2.5: let Gemini read the page from Google's side, which gets past many bot blocks. The answer is trusted only when
+ * Gemini reports that it really retrieved the URL; otherwise it may be answering from memory and is discarded.
+ */
+export async function urlContextFallback(url: string): Promise<string> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY is not set");
+  const res = await withTimeout(
+    new GoogleGenAI({ apiKey: key }).models.generateContent({
+      model: FAST_MODEL,
+      config: { tools: [{ urlContext: {} }], temperature: 0 },
+      contents: `Read this page: ${url}
+Reply with ONLY JSON: {"title": the exact headline, "author": the byline name or null, "editor": the editor credit or null, "summary": 3 to 5 sentences on what the article covers and how entries are formatted, "brandsListed": up to 10 products or brands it lists, "cues": affiliate disclosure, tested/reviewed, sponsored or expert quotes if present}. Use null for anything not on the page. Never guess.`,
+    }),
+    15_000,
+    "Page reading by Gemini",
+  );
+  const status = res.candidates?.[0]?.urlContextMetadata?.urlMetadata?.[0]?.urlRetrievalStatus;
+  if (status !== "URL_RETRIEVAL_STATUS_SUCCESS") throw new Error("Gemini could not retrieve the page");
+  const j = extractJson(res.text) as { title?: string; author?: string | null; editor?: string | null; summary?: string; brandsListed?: string[]; cues?: string } | null;
+  if (!j?.title) throw new Error("No readable headline");
+  return `Title: ${j.title}\n${j.author ? `Author: ${j.author}\n` : ""}${j.editor ? `Edited by ${j.editor}\n` : ""}\n${j.summary ?? ""}\n\nBrands listed: ${(j.brandsListed ?? []).join(", ")}\nCues: ${j.cues ?? ""}`;
+}
+
 /** Tier 3: ask Google Search what the page says (works for blocked or paywalled URLs). */
 async function searchIndexFallback(url: string): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
@@ -95,6 +120,7 @@ function isTheArticle(requested: string, text: string): boolean {
 }
 
 async function fetchArticle(url: string): Promise<{ full: string; scrapeMethod: Scrape["scrapeMethod"] }> {
+  const started = Date.now();
   try {
     const full = await jina(url);
     if (isTheArticle(url, full)) return { full, scrapeMethod: "Jina" };
@@ -103,6 +129,11 @@ async function fetchArticle(url: string): Promise<{ full: string; scrapeMethod: 
     const full = await directFetch(url);
     if (isTheArticle(url, full)) return { full, scrapeMethod: "Direct Fetch" };
   } catch { /* blocked: use the search index */ }
+  try {
+    return { full: await urlContextFallback(url), scrapeMethod: "URL Context" };
+  } catch { /* Gemini could not retrieve it either */ }
+  // The last resort needs ~10s. If most of the budget is gone, give up cleanly instead of timing out mid-call.
+  if (Date.now() - started > 15_000) throw new Error("Page is blocked and the read budget is used up");
   return { full: await searchIndexFallback(url), scrapeMethod: "Search Index Fallback" };
 }
 
