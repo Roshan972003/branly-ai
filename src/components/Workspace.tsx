@@ -5,12 +5,12 @@ import type { AssetFields, Brand, OutreachStatus, PersonaMode, Publication, Snap
 import { advanceStatus, impactScore, routeGroup, sortPubs } from "@/lib/utils";
 import type { Stage } from "./drawer/GmailButton";
 import { TopBar } from "./TopBar";
-import { KpiStrip } from "./KpiStrip";
 import { InsightsView } from "./InsightsView";
 import { DraftingStudio } from "./DraftingStudio";
 import { Rail, viewsFor, type View } from "./Rail";
 import { PressKitView } from "./PressKitView";
 import { ActionQueue } from "./ActionQueue";
+import { HomeView } from "./HomeView";
 import { BatchModal } from "./BatchModal";
 import { ShortcutsOverlay } from "./ShortcutsOverlay";
 import { actionQueue } from "@/lib/queue";
@@ -49,14 +49,14 @@ export function Workspace({ initial }: { initial: Snapshot }) {
   const [brandId, setBrandId] = useState<string>(initial.brands[0]?.id ?? "");
   const brand = brands.find((b) => b.id === brandId) ?? brands[0];
   const brandPubs = useMemo(() => pubs.filter((p) => p.brandId === brand.id), [pubs, brand.id]);
-  const [view, setView] = useState<View>("matrix");
+  const [view, setView] = useState<View>("home");
   const [persona, setPersonaState] = useState<PersonaMode>("branly_agency");
   const setPersona = useCallback((p: PersonaMode) => {
     setPersonaState(p);
     document.documentElement.dataset.mode = p === "branly_agency" ? "agency" : "direct";
     setView((v) => (viewsFor(p).some((x) => x.id === v) ? v : "matrix"));
   }, []);
-  const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all", sort: "impact", minImpact: 0, layout: "table" });
+  const [filters, setFilters] = useState<Filters>({ q: "", region: "all", route: "all", status: "all", sort: "impact", minImpact: 0, layout: "table", detail: false });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [error, setError] = useState<string | null>(null);
@@ -287,6 +287,9 @@ export function Workspace({ initial }: { initial: Snapshot }) {
           onBrand={() => setModal("brand")}
           onIngest={() => setModal("ingest")}
           playbookHref={`/api/playbook?persona=${persona}&brandId=${brand.id}`}
+          csvHref={`/api/export?persona=${persona}&brandId=${brand.id}`}
+          mailHref={`/api/export?format=mailmerge&persona=${persona}&brandId=${brand.id}`}
+          onShortcuts={() => setShortcuts(true)}
           onPalette={() => setPalette(true)}
           onApi={() => setModal("api")}
           onDiscover={() => setModal("discover")}
@@ -306,15 +309,6 @@ export function Workspace({ initial }: { initial: Snapshot }) {
           )}
           {view === "matrix" && (
             <>
-              {brand.visibility && (
-                <button onClick={() => setView("insights")} className="mb-3 flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-hairline bg-surface px-4 py-2.5 text-left text-[13px] transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-ink2">Buyer question</span>
-                  <span className="font-medium">“{brand.visibility.question}”</span>
-                  <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-800">{brand.visibility.diagnosis}</span>
-                  <span className="ml-auto text-xs text-brand">AI Visibility &amp; Insights →</span>
-                </button>
-              )}
-              <KpiStrip brand={brand} pubs={brandPubs} persona={persona} />
               {weak.length > 0 && (
                 <div role="status" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-amber-300/50 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">
                   <span><b className="num tabular-nums">{weak.length}</b> of {brandPubs.length} articles used template drafts or have no named contact.</span>
@@ -335,11 +329,12 @@ export function Workspace({ initial }: { initial: Snapshot }) {
               {filters.layout === "kanban" ? (
                 <KanbanBoard pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
               ) : (
-                <OutreachTable navEnabled={!selectedId && !modal && !palette} pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
+                <OutreachTable detail={filters.detail} brand={brand} navEnabled={!selectedId && !modal && !palette} pubs={visible} selectedId={selectedId} onSelect={setSelectedId} onStatus={changeStatus} />
               )}
             </>
           )}
-          {view === "queue" && <ActionQueue pubs={brandPubs} onOpen={setSelectedId} />}
+          {view === "home" && <HomeView brand={brand} pubs={brandPubs} persona={persona} onOpen={setSelectedId} onView={setView} onSent={markSent} onAdd={() => setModal("discover")} />}
+          {view === "queue" && <ActionQueue pubs={brandPubs} persona={persona} onOpen={setSelectedId} onSent={markSent} />}
           {view === "insights" && <InsightsView brand={brand} pubs={brandPubs} onOpen={setSelectedId} onRefresh={refresh} />}
           {view === "vault" && <PressKitView brand={brand} />}
           {view === "directory" && <EditorDirectory pubs={brandPubs} onOpen={setSelectedId} />}

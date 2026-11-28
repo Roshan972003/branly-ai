@@ -6,6 +6,8 @@ import { STATUSES, type Contact, type OutreachStatus, type Publication } from "@
 import { cn, impactScore } from "@/lib/utils";
 import { freshness } from "@/lib/freshness";
 import { engineBias, fanOut, timing } from "@/lib/tactics";
+import { ROUTE_LABEL, priority, whyLine } from "@/lib/plain";
+import type { Brand } from "@/lib/types";
 import { Badge, CopyButton, LinkedInIcon, Monogram, ROUTE_TONE } from "./ui";
 
 const STATUS_DOT: Record<OutreachStatus, string> = {
@@ -64,8 +66,10 @@ function ContactLine({ c }: { c: Contact }) {
 }
 
 export function OutreachTable({
-  pubs, selectedId, onSelect, onStatus, navEnabled = true,
+  pubs, selectedId, onSelect, onStatus, navEnabled = true, detail = false, brand,
 }: {
+  detail?: boolean;
+  brand?: Brand;
   navEnabled?: boolean;
   pubs: Publication[];
   selectedId: string | null;
@@ -98,10 +102,10 @@ export function OutreachTable({
       <table className="w-full min-w-[980px] border-collapse text-left">
         <thead>
           <tr className="border-b border-hairline text-[11px] font-medium uppercase tracking-wide text-ink2">
-            <th className="px-4 py-2.5">Publication &amp; cited article</th>
-            <th className="px-3 py-2.5">Resolved contacts</th>
-            <th className="px-3 py-2.5">Entry route</th>
-            <th className="px-3 py-2.5">Listing criteria &amp; shape</th>
+            <th className="px-4 py-2.5">Article</th>
+            <th className="px-3 py-2.5">Who to contact</th>
+            <th className="px-3 py-2.5">How to get in</th>
+            {detail && <th className="px-3 py-2.5">What they want</th>}
             <th className="px-4 py-2.5">Status</th>
           </tr>
         </thead>
@@ -137,12 +141,12 @@ export function OutreachTable({
                         <span className="text-[13px] font-semibold">{p.name}</span>
                         <Badge>{p.region}</Badge>
                         {p.brandMentioned && <Badge tone="emerald">Listed</Badge>}
-                        {!!p.replyThreads?.length && <Badge tone="emerald">Reply Analyzed</Badge>}
-                        <span className="num text-[10px] font-semibold tabular-nums text-brand" title="AI Impact Score: missing brand 40, verified contact 30, clear route 20, rivals cited 10">Impact {impactScore(p)}</span>
+                        {!!p.replyThreads?.length && <Badge tone="emerald">Replied</Badge>}
+                        <span className={cn("text-[10px] font-semibold", priority(p).tone)} title={`Priority score ${impactScore(p)} of 100: higher when the brand is missing, a verified contact exists, and the route is clear.`}>{priority(p).label} priority</span>
                       </div>
                       <div className="text-[11px] text-ink2">{p.domain}</div>
-                      <div className={cn("mt-0.5 text-[10px] font-medium", freshness(p).kind === "stale" ? "text-amber-700" : "text-ink2")}>{freshness(p).label}</div>
-                      <div className="text-[10px] text-ink2">{timing(p).label} · {engineBias(p).label}</div>
+                      {detail && <div className={cn("mt-0.5 text-[10px] font-medium", freshness(p).kind === "stale" ? "text-amber-700" : "text-ink2")}>{freshness(p).label}</div>}
+                      {detail && <div className="text-[10px] text-ink2">{timing(p).label} · {engineBias(p).label}</div>}
                       <a
                         href={p.articleUrl}
                         target="_blank"
@@ -160,11 +164,14 @@ export function OutreachTable({
                           ))}
                         </div>
                       )}
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {fanOut(p).map((f) => (
-                          <span key={f} className="rounded border border-hairline px-1.5 py-px text-[10px] text-ink2">{f}</span>
-                        ))}
-                      </div>
+                      {brand && <p className="mt-1.5 max-w-[300px] text-[11px] leading-snug text-ink2">{whyLine(p, brand)}</p>}
+                      {detail && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {fanOut(p).map((f) => (
+                            <span key={f} className="rounded border border-hairline px-1.5 py-px text-[10px] text-ink2">{f}</span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </td>
@@ -175,15 +182,17 @@ export function OutreachTable({
                   </div>
                 </td>
                 <td className="px-3 py-3.5">
-                  <Badge tone={ROUTE_TONE[p.routeType]}>{p.routeType}</Badge>
+                  <Badge tone={ROUTE_TONE[p.routeType]}>{ROUTE_LABEL[p.routeType]}</Badge>
                 </td>
-                <td className="px-3 py-3.5">
-                  <div className="flex max-w-[220px] flex-wrap gap-1">
-                    {p.listingCriteria.slice(0, 3).map((c) => (
-                      <Badge key={c}>{c}</Badge>
-                    ))}
-                  </div>
-                </td>
+                {detail && (
+                  <td className="px-3 py-3.5">
+                    <div className="flex max-w-[220px] flex-wrap gap-1">
+                      {p.listingCriteria.slice(0, 3).map((c) => (
+                        <Badge key={c}>{c}</Badge>
+                      ))}
+                    </div>
+                  </td>
+                )}
                 <td className="px-4 py-3.5" onClick={(e) => e.stopPropagation()}>
                   <div className="relative inline-flex items-center">
                     <span className={cn("pointer-events-none absolute left-2.5 size-1.5 rounded-full", STATUS_DOT[p.outreachStatus])} />

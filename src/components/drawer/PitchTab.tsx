@@ -71,27 +71,9 @@ export function PitchTab({
 
   return (
     <div className="space-y-3">
-      <div className="space-y-2">
-        <div className="flex gap-2">
-          <input
-            className={inputCls}
-            value={guide}
-            maxLength={500}
-            onChange={(e) => setGuide(e.target.value)}
-            placeholder="Optional note, e.g. Focus on ₹ pricing and marathon durability"
-            aria-label="Regeneration note"
-          />
-          <Button size="sm" onClick={regen} disabled={busy} className="h-auto shrink-0">
-            <RefreshCw className={busy ? "size-3.5 animate-spin" : "size-3.5"} />
-            Regenerate Angle
-          </Button>
-        </div>
-        <p className="text-xs text-ink2">{note ?? `Angle: ${ANGLES[0]} (default)`}</p>
-      </div>
-
       <div>
         <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-[11px] font-medium uppercase tracking-wide text-ink2">Strategic angle</span>
+          <span className="text-[11px] font-medium uppercase tracking-wide text-ink2">Pitch style</span>
           <span className="text-[11px] text-ink2">{freshness(pub).label}</span>
         </div>
         <div role="radiogroup" aria-label="Strategic pitch angle" className="grid grid-cols-2 gap-1.5">
@@ -116,18 +98,6 @@ export function PitchTab({
         </button>
       </div>
 
-      <div className="rounded-lg bg-tint px-3 py-2 text-[12px]">
-        <b>{archetype(pub).name}.</b> <span className="text-ink2">{archetype(pub).tip}</span>
-      </div>
-      <div className="flex flex-wrap gap-1.5">
-        <button type="button" onClick={() => { patch({ pitchBody: applyHook(draft.pitchBody, topSummaryHook(brand, pub), null) }); notify("Top summary box request added"); }} className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none" title="44.2% of ChatGPT citations come from the top 30% of a page">
-          Request Top Summary Box Placement
-        </button>
-        <button type="button" onClick={() => { const h = slotHook(brand, pub); patch({ pitchSubject: h.subject, pitchBody: applyHook(draft.pitchBody, h.hook, null) }); notify("Slot takeover angle applied"); }} className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
-          Apply Slot Takeover Angle
-        </button>
-      </div>
-
       <Block label="Subject line" copy={draft.pitchSubject}>
         <input className={inputCls} value={draft.pitchSubject} onChange={(e) => set("pitchSubject", e.target.value)} onBlur={commit} aria-label="Subject line" />
       </Block>
@@ -142,7 +112,42 @@ export function PitchTab({
         <textarea className={`${inputCls} min-h-[110px] leading-relaxed`} value={draft.publicationBlurb} onChange={(e) => set("publicationBlurb", e.target.value)} onBlur={commit} aria-label="Product blurb" />
         <Extractability blurb={draft.publicationBlurb} pub={pub} brand={brand} />
       </Block>
-      <TableRowBlock brand={brand} pub={pub} />
+      <details className="rounded-xl border border-hairline bg-surface p-3">
+        <summary className="cursor-pointer text-[12px] font-medium text-ink2">More options (rewrite with AI, hooks, comparison-table row)</summary>
+        <div className="mt-3 space-y-3">
+      <div className="rounded-lg bg-tint px-3 py-2 text-[12px]">
+        <b>{archetype(pub).name}.</b> <span className="text-ink2">{archetype(pub).tip}</span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => { patch({ pitchBody: applyHook(draft.pitchBody, topSummaryHook(brand, pub), null) }); notify("Top summary box request added"); }} className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none" title="44.2% of ChatGPT citations come from the top 30% of a page">
+          Request Top Summary Box Placement
+        </button>
+        <button type="button" onClick={() => { const h = slotHook(brand, pub); patch({ pitchSubject: h.subject, pitchBody: applyHook(draft.pitchBody, h.hook, null) }); notify("Slot takeover angle applied"); }} className="rounded-full border border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-brand hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
+          Apply Slot Takeover Angle
+        </button>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex gap-2">
+          <input
+            className={inputCls}
+            value={guide}
+            maxLength={500}
+            onChange={(e) => setGuide(e.target.value)}
+            placeholder="Optional note, e.g. Focus on ₹ pricing and marathon durability"
+            aria-label="Regeneration note"
+          />
+          <Button size="sm" onClick={regen} disabled={busy} className="h-auto shrink-0">
+            <RefreshCw className={busy ? "size-3.5 animate-spin" : "size-3.5"} />
+            Regenerate Angle
+          </Button>
+        </div>
+        <p className="text-xs text-ink2">{note ?? `Angle: ${ANGLES[0]} (default)`}</p>
+      </div>
+
+          <TableRowBlock brand={brand} pub={pub} />
+        </div>
+      </details>
     </div>
   );
 }

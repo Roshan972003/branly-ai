@@ -5,18 +5,15 @@ import { ExternalLink, Maximize2, Pencil, X } from "lucide-react";
 import type { AssetFields, Brand, PersonaMode, Publication } from "@/lib/types";
 import { Badge, Button, CopyButton, ROUTE_TONE, useEscape } from "../ui";
 import { cn } from "@/lib/utils";
+import { ROUTE_LABEL } from "@/lib/plain";
 import { ContactsTab } from "./ContactsTab";
-import { AnatomyTab } from "./AnatomyTab";
-import { TeardownTab } from "./TeardownTab";
-import { AnswerTab } from "./AnswerTab";
+import { MoreInsights } from "./MoreInsights";
 import { PitchTab } from "./PitchTab";
 import { FollowUpTab } from "./FollowUpTab";
-import { TacticsTab } from "./TacticsTab";
 import { ReplyTab, type AnalyzeReply } from "./ReplyTab";
-import { tableRow } from "@/lib/tactics";
 import { GmailButton, type Stage } from "./GmailButton";
 
-const TABS = ["Contacts & Proof", "Article Anatomy", "Teardown", "AI Answer Impact", "Tactics", "Pitch & Blurb", "Follow-ups", "Reply Intelligence"] as const;
+const TABS = ["Who to contact", "Pitch", "Follow-ups", "Replies", "More insights"] as const;
 type Tab = (typeof TABS)[number];
 type Verify = { listed: boolean; message: string; snippet?: string };
 
@@ -59,7 +56,7 @@ export function Drawer(props: Omit<BenchProps, "mode"> & { onClose: () => void }
 
 /** Keeps the selected tab across draft resets (regenerate remounts the inner editor). */
 export function Workbench(props: BenchProps) {
-  const [tab, setTab] = useState<Tab>("Contacts & Proof");
+  const [tab, setTab] = useState<Tab>("Who to contact");
   const [version, setVersion] = useState(0);
   const asset = props.pub.assets[props.persona];
   return (
@@ -122,7 +119,7 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
     }
   };
 
-  const needsDraft = tab === "Pitch & Blurb" || tab === "Follow-ups";
+  const needsDraft = tab === "Pitch" || tab === "Follow-ups";
   const replies = pub.replyThreads?.length ?? 0;
   return (
     <>
@@ -132,7 +129,7 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="truncate text-base font-semibold">{pub.name}</h2>
               <Badge>{pub.region}</Badge>
-              <Badge tone={ROUTE_TONE[pub.routeType]}>{pub.routeType}</Badge>
+              <Badge tone={ROUTE_TONE[pub.routeType]}>{ROUTE_LABEL[pub.routeType]}</Badge>
             </div>
             <a href={pub.articleUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-start gap-1 text-[12px] text-brand hover:underline">
               <span className="line-clamp-2">{pub.articleTitle}</span>
@@ -168,19 +165,16 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
                 tab === t ? "border-brand text-ink" : "border-transparent text-ink2 hover:text-ink",
               )}
             >
-              {t}{t === "Reply Intelligence" && replies > 0 && <span className="num ml-1.5 rounded-full bg-emerald-500 px-1.5 text-[10px] font-semibold text-white">{replies}</span>}
+              {t}{t === "Replies" && replies > 0 && <span className="num ml-1.5 rounded-full bg-emerald-500 px-1.5 text-[10px] font-semibold text-white">{replies}</span>}
             </button>
           ))}
         </nav>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        {tab === "Contacts & Proof" && <ContactsTab pub={pub} />}
-        {tab === "Article Anatomy" && <AnatomyTab pub={pub} blurb={draft?.publicationBlurb ?? ""} />}
-        {tab === "Teardown" && <TeardownTab pub={pub} brand={brand} />}
-        {tab === "AI Answer Impact" && <AnswerTab pub={pub} brand={brand} />}
-        {tab === "Tactics" && <TacticsTab pub={pub} brand={brand} draft={draft} patch={patch} />}
-        {tab === "Reply Intelligence" && <ReplyTab pub={pub} brand={brand} persona={persona} onAnalyze={onAnalyze} goTo={() => setTab("Follow-ups")} />}
+        {tab === "Who to contact" && <ContactsTab pub={pub} />}
+        {tab === "More insights" && <MoreInsights pub={pub} brand={brand} draft={draft} patch={patch} />}
+        {tab === "Replies" && <ReplyTab pub={pub} brand={brand} persona={persona} onAnalyze={onAnalyze} goTo={() => setTab("Follow-ups")} />}
         {needsDraft && !draft && <p className="text-sm text-ink2">No drafts for this persona yet.</p>}
         {needsDraft && draft && (
           <>
@@ -189,7 +183,7 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
               {state === "saved" && "Saved"}
               {state === "error" && "Could not save. Check connection and try again."}
             </p>
-            {tab === "Pitch & Blurb" ? (
+            {tab === "Pitch" ? (
               <PitchTab pub={pub} brand={brand} persona={persona} draft={draft} set={set} commit={commit} patch={patch} onRegenerate={onRegenerate} />
             ) : (
               <FollowUpTab pub={pub} brand={brand} persona={persona} draft={draft} set={set} commit={commit} onSent={onSent} />
@@ -210,11 +204,10 @@ function Inner({ pub, brand, persona, mode, onClose, onExpand, onSave, onRegener
             <>
               <CopyButton text={`Subject: ${draft.pitchSubject}\n\n${draft.pitchBody}`} label="Copy Pitch" />
               <GmailButton pub={pub} subject={draft.pitchSubject} body={draft.pitchBody} stage="day0" onSent={onSent} />
-              <CopyButton text={tableRow(brand, pub).row} label="Copy Table Row" />
             </>
           )}
           {!pub.brandMentioned && (
-            <Button size="sm" onClick={check} disabled={verify.busy} className="sm:ml-auto">{verify.busy ? "Checking…" : "Verify Live Listing"}</Button>
+            <Button size="sm" onClick={check} disabled={verify.busy} className="sm:ml-auto">{verify.busy ? "Checking…" : "Check if listed"}</Button>
           )}
         </div>
       </footer>

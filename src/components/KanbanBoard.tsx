@@ -5,6 +5,7 @@ import type { OutreachStatus, Publication } from "@/lib/types";
 import { KANBAN, cn, impactScore, kanbanColumn, nextStage } from "@/lib/utils";
 import { pickRecipient } from "@/lib/copy";
 import { Badge, Monogram, ROUTE_TONE } from "./ui";
+import { ROUTE_LABEL, priority } from "@/lib/plain";
 
 export function KanbanBoard({ pubs, selectedId, onSelect, onStatus }: { pubs: Publication[]; selectedId: string | null; onSelect: (id: string) => void; onStatus: (id: string, s: OutreachStatus) => void }) {
   return (
@@ -32,10 +33,10 @@ export function KanbanBoard({ pubs, selectedId, onSelect, onStatus }: { pubs: Pu
                       <div className="flex items-center gap-2">
                         <Monogram name={p.name} className="size-7 text-[10px]" />
                         <span className="min-w-0 flex-1 truncate text-[13px] font-semibold">{p.name}</span>
-                        <span className="num text-[10px] font-semibold tabular-nums text-brand">Impact {impactScore(p)}</span>
+                        <span className="text-[10px] font-semibold text-brand" title={`Priority score ${impactScore(p)} of 100`}>{priority(p).label}</span>
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                        <Badge tone={ROUTE_TONE[p.routeType]}>{p.routeType}</Badge>
+                        <Badge tone={ROUTE_TONE[p.routeType]}>{ROUTE_LABEL[p.routeType]}</Badge>
                         <Badge>{p.region}</Badge>
                         {!!p.replyThreads?.length && <Badge tone="emerald"><MessageSquareReply className="size-3" />Reply Analyzed</Badge>}
                       </div>

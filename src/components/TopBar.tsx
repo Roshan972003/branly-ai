@@ -1,15 +1,57 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Code2, Compass, FileText, Pencil, Plus, Presentation, Radar, Search } from "lucide-react";
+import { Check, ChevronDown, Compass, Download, FileText, Keyboard, MoreHorizontal, Pencil, Plus, Presentation, Radar, Search, Code2, Upload } from "lucide-react";
 import type { Brand, PersonaMode } from "@/lib/types";
 import { Button } from "./ui";
 import { ThemeToggle } from "./ThemeToggle";
 import { ModeSwitch } from "./ModeSwitch";
 
+type MenuItem = { label: string; hint: string; icon: React.ReactNode; run?: () => void; href?: string };
+
+/** A small dropdown used for "Add articles" and "More". */
+function Menu({ label, icon, items, primary, iconOnly }: { label: string; icon: React.ReactNode; items: MenuItem[]; primary?: boolean; iconOnly?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", close); };
+  }, [open]);
+  const row = "flex w-full items-start gap-2.5 px-3 py-2 text-left hover:bg-tint focus-visible:bg-tint focus-visible:outline-none";
+  return (
+    <div ref={ref} className="relative">
+      <Button variant={primary ? "primary" : "secondary"} onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={label} className={iconOnly ? "w-8 px-0" : undefined}>
+        {icon}
+        {!iconOnly && <span className="hidden sm:inline">{label}</span>}
+        {!iconOnly && <ChevronDown className="size-3" />}
+      </Button>
+      {open && (
+        <div role="menu" className="absolute right-0 top-full z-40 mt-1.5 w-72 overflow-hidden rounded-xl border border-hairline bg-surface py-1 shadow-2xl">
+          {items.map((it) => {
+            const body = (<><span className="mt-0.5 text-ink2">{it.icon}</span><span><span className="block text-[13px] font-medium">{it.label}</span><span className="block text-[11px] text-ink2">{it.hint}</span></span></>);
+            return it.href ? (
+              <a key={it.label} role="menuitem" href={it.href} download className={row} onClick={() => setOpen(false)}>{body}</a>
+            ) : (
+              <button key={it.label} role="menuitem" className={row} onClick={() => { setOpen(false); it.run?.(); }}>{body}</button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TopBar({
-  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onApi, onDiscover, playbookHref, onPalette, onPresent,
+  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onApi, onDiscover, playbookHref, csvHref, mailHref, onShortcuts, onPalette, onPresent,
 }: {
+  csvHref: string;
+  mailHref: string;
+  onShortcuts: () => void;
   brands: Brand[];
   brand: Brand;
   persona: PersonaMode;
@@ -103,29 +145,32 @@ export function TopBar({
         <ModeSwitch className="ml-auto hidden sm:inline-flex" value={persona} onChange={onPersona} />
 
         <div className="flex items-center gap-2">
-          <button onClick={onPalette} aria-label="Open command palette (Command K)" className="inline-flex h-8 items-center gap-2 rounded-lg border border-hairline bg-surface px-2.5 text-[11px] font-medium text-ink2 transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
+          <button onClick={onPalette} aria-label="Search and jump (Command K)" title="Search or jump anywhere (⌘K)" className="inline-flex h-8 items-center gap-2 rounded-lg border border-hairline bg-surface px-2.5 text-[11px] font-medium text-ink2 transition-colors hover:text-ink focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
             <Search className="size-3.5" />
             <kbd className="hidden rounded border border-hairline px-1 text-[10px] md:inline">⌘K</kbd>
           </button>
-          {agency && (
-            <>
-              <Button onClick={onApi} aria-label="API and Branly Webhook"><Code2 className="size-3.5" /><span className="hidden 2xl:inline">API &amp; Branly Webhook</span></Button>
-              <Button onClick={onDiscover} aria-label="Discover More, plus 15 URLs"><Compass className="size-3.5" /><span className="hidden 2xl:inline">Discover More (+15 URLs)</span></Button>
-            </>
-          )}
-          <Button variant="primary" onClick={onIngest} aria-label={agency ? "Ingest Cited URLs" : "Add Target Articles"}>
-            <Plus className="size-3.5" />
-            <span className="hidden xl:inline">{agency ? "Ingest Cited URLs" : "Add Target Articles"}</span>
-          </Button>
-          <Button onClick={onPresent} aria-label="Present Mode">
-            <Presentation className="size-3.5" />
-            <span className="hidden 2xl:inline">Present Mode</span>
-          </Button>
-          {!agency && (
-            <a href={playbookHref} download aria-label="Export PR Playbook" className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 text-[13px] font-medium transition-colors hover:bg-raised focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">
-              <FileText className="size-3.5" /><span className="hidden 2xl:inline">Export PR Playbook</span>
-            </a>
-          )}
+          <Menu
+            label="Add articles"
+            primary
+            icon={<Plus className="size-3.5" />}
+            items={[
+              { label: "Find more automatically", hint: "Searches for new 'best of' articles", icon: <Compass className="size-3.5" />, run: onDiscover },
+              { label: "Paste URLs or upload a CSV", hint: "Add articles you already know", icon: <Upload className="size-3.5" />, run: onIngest },
+            ]}
+          />
+          <Button onClick={onPresent} aria-label="Present Mode" title="Full-screen summary for meetings"><Presentation className="size-3.5" /><span className="hidden 2xl:inline">Present</span></Button>
+          <Menu
+            label="More"
+            iconOnly
+            icon={<MoreHorizontal className="size-4" />}
+            items={[
+              { label: agency ? "Download campaign playbook" : "Download PR playbook", hint: "A plan you can hand to anyone", icon: <FileText className="size-3.5" />, href: playbookHref },
+              { label: "Download spreadsheet (CSV)", hint: "Every article and contact", icon: <Download className="size-3.5" />, href: csvHref },
+              { label: "Download mail-merge CSV", hint: "Public emails only", icon: <Download className="size-3.5" />, href: mailHref },
+              ...(agency ? [{ label: "API & Branly webhook", hint: "Connect Branly's tracker", icon: <Code2 className="size-3.5" />, run: onApi }] : []),
+              { label: "Keyboard shortcuts", hint: "Press ? any time", icon: <Keyboard className="size-3.5" />, run: onShortcuts },
+            ]}
+          />
           <ThemeToggle />
         </div>
       </div>
