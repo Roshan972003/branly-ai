@@ -1,6 +1,7 @@
 import type { Brand, Region } from "@/lib/types";
 import { GoogleGenAI } from "@google/genai";
 import { IN_DOMAINS, extractBylines, type Bylines } from "@/lib/ingest";
+import { mentionsBrand } from "@/lib/mention";
 import { FAST_MODEL, withTimeout } from "./gemini";
 
 export interface Scrape {
@@ -19,7 +20,7 @@ export interface Scrape {
 
 const head = 6000;
 const tail = 2000;
-const NAME = String.raw`[A-Z][\p{L}'’.-]+(?:\s+[A-Z][\p{L}'’.-]+){1,3}`;
+const NAME = String.raw`[A-Z][\p{L}'’.-]+(?:[ \t]+[A-Z][\p{L}'’.-]+){1,3}`;
 const BYLINE = new RegExp(String.raw`(?:^|\n)[\s*_#>-]*(?:By|BY|Written by|Author:?)\s+\[?(${NAME})`, "u");
 
 export const trim = (t: string) => (t.length > head + tail ? `${t.slice(0, head)}\n\n[…trimmed…]\n\n${t.slice(-tail)}` : t);
@@ -56,7 +57,7 @@ export async function directFetch(url: string): Promise<string> {
   for (const m of html.matchAll(/<meta[^>]+(?:name|property)=["'](?:author|article:author)["'][^>]+content=["']([^"']+)["']/gi)) if (!/^https?:/i.test(m[1])) names.add(m[1].trim());
   for (const m of html.matchAll(/"author"\s*:\s*(\[?\s*\{[^}]*\}(?:\s*,\s*\{[^}]*\})*\s*\]?)/g)) for (const n of m[1].matchAll(/"name"\s*:\s*"([^"]+)"/g)) names.add(n[1].trim());
   const authors = [...names].filter((n) => /^[A-Z]/.test(n)).slice(0, 3).map((n) => `Author: ${n}`).join("\n");
-  return `Title: ${title}\n${authors ? `${authors}\n` : ""}\n${text}`;
+  return `Title: ${title}\nFinal URL: ${res.url}\n${authors ? `${authors}\n` : ""}\n${text}`;
 }
 
 /** Tier 3: ask Google Search what the page says (works for blocked or paywalled URLs). */
@@ -79,14 +80,28 @@ Return ONLY JSON: {"headline": string, "summary": string (3-5 sentences on what 
   return `Title: ${j.headline}\n\n${j.summary ?? ""}\n\nBrands listed: ${(j.brandsListed ?? []).join(", ")}\nCues: ${j.cues ?? ""}`;
 }
 
+const BLOCKED = /attention required|just a moment|access denied|verify you are human|enable javascript and cookies|are you a robot|403 forbidden|security check|request blocked/i;
+const slugTokens = (u: string) => { try { return new Set(new URL(u).pathname.toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length > 2)); } catch { return new Set<string>(); } };
+
+/** True when the fetched page really is the requested article: not a block page, and not a redirect to some other page. */
+function isTheArticle(requested: string, text: string): boolean {
+  if (text.trim().length < 300 || BLOCKED.test(text.slice(0, 700))) return false;
+  const fin = text.match(/^Final URL:\s*(\S+)/m)?.[1];
+  if (!fin) return true;
+  const a = slugTokens(requested), b = slugTokens(fin);
+  if (!b.size) return !a.size;
+  const shared = [...a].filter((t) => b.has(t)).length;
+  return shared >= Math.min(a.size, b.size) * 0.6;
+}
+
 async function fetchArticle(url: string): Promise<{ full: string; scrapeMethod: Scrape["scrapeMethod"] }> {
   try {
     const full = await jina(url);
-    if (full.trim().length >= 300) return { full, scrapeMethod: "Jina" };
+    if (isTheArticle(url, full)) return { full, scrapeMethod: "Jina" };
   } catch { /* timeout / 403: try the next tier */ }
   try {
     const full = await directFetch(url);
-    if (full.trim().length >= 300) return { full, scrapeMethod: "Direct Fetch" };
+    if (isTheArticle(url, full)) return { full, scrapeMethod: "Direct Fetch" };
   } catch { /* blocked: use the search index */ }
   return { full: await searchIndexFallback(url), scrapeMethod: "Search Index Fallback" };
 }
@@ -121,7 +136,7 @@ export async function scrapePage(url: string, brand: Brand): Promise<Scrape> {
     bylines,
     links: { masthead: [...links.masthead].slice(0, 5), affiliate: [...links.affiliate].slice(0, 5), contact: [...links.contact].slice(0, 3) },
     region,
-    brandMentioned: has(full, brand.name.split(" ")[0]),
+    brandMentioned: mentionsBrand(full, brand.name, brand.domain),
     competitorsMentioned: brand.competitors.filter((c) => has(full, c)),
   };
 }

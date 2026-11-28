@@ -1,13 +1,14 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { BarChart3, BookUser, ChevronDown, ChevronsLeft, ChevronsRight, Home, LayoutGrid, ListChecks, PenLine, Radar, ShieldCheck, Swords, Vault, Wrench } from "lucide-react";
+import { BarChart3, BookUser, ChevronDown, ChevronsLeft, ChevronsRight, Home, LayoutGrid, ListChecks, PenLine, Radar, ShieldCheck, Swords, Vault, Wallet, Wrench } from "lucide-react";
 import type { Brand, PersonaMode } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export type View = "home" | "matrix" | "queue" | "insights" | "studio" | "warroom" | "audit" | "vault" | "directory";
+export type View = "about" | "home" | "matrix" | "queue" | "insights" | "studio" | "warroom" | "audit" | "vault" | "directory";
 type Item = { id: View; label: string; short: string; hint: string; icon: typeof LayoutGrid };
 
+export const ABOUT: Item = { id: "about", label: "Project & cost", short: "Cost", hint: "Tech used and what it costs", icon: Wallet };
 /** The four screens most people need. */
 export const MAIN_VIEWS: Item[] = [
   { id: "home", label: "Home", short: "Home", hint: "Your summary and next step", icon: Home },
@@ -20,11 +21,13 @@ export const MORE_AGENCY: Item[] = [
   { id: "studio", label: "Write pitches", short: "Write", hint: "Full-screen pitch editor", icon: PenLine },
   { id: "warroom", label: "Rivals", short: "Rivals", hint: "Which rival holds which spot", icon: Swords },
   { id: "audit", label: "Contact proof", short: "Proof", hint: "Where every contact came from", icon: ShieldCheck },
+  ABOUT,
 ];
 export const MORE_DIRECT: Item[] = [
   { id: "studio", label: "Write pitches", short: "Write", hint: "Full-screen pitch editor", icon: PenLine },
   { id: "vault", label: "Press kit", short: "Press kit", hint: "Verified facts to copy", icon: Vault },
   { id: "directory", label: "Editors", short: "Editors", hint: "Every named editor and writer", icon: BookUser },
+  ABOUT,
 ];
 export const moreFor = (p: PersonaMode) => (p === "branly_agency" ? MORE_AGENCY : MORE_DIRECT);
 export const viewsFor = (p: PersonaMode) => [...MAIN_VIEWS, ...moreFor(p)];
@@ -38,11 +41,12 @@ const readCollapsed = () => {
   try { return localStorage.getItem("branly-rail") === "1"; } catch { return false; }
 };
 
-export function Rail({ view, onView, persona, brand, badges = {} }: { view: View; onView: (v: View) => void; persona: PersonaMode; brand: Brand; badges?: Partial<Record<View, number>> }) {
+export function Rail({ view, onView, persona, brand, badges = {}, full = false }: {
+  full?: boolean; view: View; onView: (v: View) => void; persona: PersonaMode; brand: Brand; badges?: Partial<Record<View, number>> }) {
   const collapsed = useSyncExternalStore(subscribe, readCollapsed, () => false);
   const more = moreFor(persona);
   const [openMore, setOpenMore] = useState(false);
-  const moreActive = more.some((m) => m.id === view);
+  const moreActive = more.some((m) => m.id === view) || full;
   const agency = persona === "branly_agency";
   const toggle = () => {
     try { localStorage.setItem("branly-rail", collapsed ? "0" : "1"); } catch { /* storage blocked */ }

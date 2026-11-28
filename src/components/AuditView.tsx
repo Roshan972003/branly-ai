@@ -32,7 +32,7 @@ export function AuditView({ pubs, brand }: { pubs: Publication[]; brand: Brand }
       <div className="mb-4 mt-3"><ReadinessPill domain={brand.domain} /></div>
       {demo && (
         <p className="mb-3 rounded-lg border border-amber-300/60 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-          Seeded rows are illustrative demo data: names, emails and evidence quotes are examples, not checked against the live sites. Re-verify before sending anything.
+          Demo rows are a snapshot captured from the live pipeline. Re-verify a contact on the source page before you email anyone.
         </p>
       )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

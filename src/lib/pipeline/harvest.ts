@@ -10,6 +10,7 @@ export function normalizeUrl(u: string): string | null {
     x.hash = "";
     for (const k of [...x.searchParams.keys()]) if (/^(utm_|fbclid|gclid|ref$|source$)/i.test(k)) x.searchParams.delete(k);
     x.hostname = x.hostname.toLowerCase();
+    x.pathname = x.pathname.replace(/\/+$/, "") || "/";
     return x.toString().replace(/\/$/, "");
   } catch {
     return null;

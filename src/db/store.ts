@@ -16,6 +16,7 @@ import type {
   Publication,
   Snapshot,
   Visibility,
+  Integrations,
   ReplyThread,
   RouteType,
 } from "@/lib/types";
@@ -26,6 +27,8 @@ export interface Store {
   readonly source: "neon" | "local";
   getSnapshot(): Promise<Snapshot>;
   updateBrand(id: string, patch: BrandPatch): Promise<Brand>;
+  /** Saves where this brand's event notifications go. */
+  setIntegrations(id: string, integrations: Integrations | null): Promise<void>;
   /** Replaces the brand's tracked-prompt snapshot (used by the Branly sync endpoint). */
   setVisibility(id: string, visibility: Visibility): Promise<void>;
   addBrand(patch: BrandPatch & { visibility?: Visibility | null }): Promise<Brand>;
@@ -86,6 +89,13 @@ function localStore(): Store {
       s.brands[i] = { ...s.brands[i], ...patch };
       await persist(s);
       return structuredClone(s.brands[i]);
+    },
+    async setIntegrations(id, integrations) {
+      const s = await state();
+      const b = s.brands.find((x) => x.id === id);
+      if (!b) throw new Error("Brand not found");
+      b.integrations = integrations;
+      await persist(s);
     },
     async setVisibility(id, visibility) {
       const s = await state();
@@ -160,12 +170,13 @@ function localStore(): Store {
 /* ─────────────────────────────── Neon Postgres ───────────────────────────── */
 
 const DDL = [
+  `ALTER TABLE IF EXISTS brands ADD COLUMN IF NOT EXISTS integrations jsonb`,
   `ALTER TABLE IF EXISTS publications ADD COLUMN IF NOT EXISTS reply_threads jsonb NOT NULL DEFAULT '[]'`,
   `ALTER TABLE IF EXISTS brands ADD COLUMN IF NOT EXISTS visibility jsonb`,
   `CREATE TABLE IF NOT EXISTS brands (
     id text PRIMARY KEY, name text NOT NULL, domain text NOT NULL, category text NOT NULL,
     competitors jsonb NOT NULL DEFAULT '[]', value_props jsonb NOT NULL DEFAULT '[]',
-    voice_guide text NOT NULL DEFAULT '', visibility jsonb, created_at timestamptz NOT NULL DEFAULT now())`,
+    voice_guide text NOT NULL DEFAULT '', visibility jsonb, integrations jsonb, created_at timestamptz NOT NULL DEFAULT now())`,
   `CREATE TABLE IF NOT EXISTS publications (
     id text PRIMARY KEY, brand_id text NOT NULL REFERENCES brands(id), domain text NOT NULL, name text NOT NULL,
     region text NOT NULL, article_title text NOT NULL, article_url text NOT NULL,
@@ -255,6 +266,11 @@ function neonStore(url: string): Store {
       if (!updated) throw new Error("Brand not found");
       return { ...updated, createdAt: updated.createdAt.toISOString() };
     },
+    async setIntegrations(id, integrations) {
+      await ensure();
+      const r = await db.update(brands).set({ integrations }).where(eq(brands.id, id)).returning({ id: brands.id });
+      if (!r.length) throw new Error("Brand not found");
+    },
     async setVisibility(id, visibility) {
       await ensure();
       await db.update(brands).set({ visibility }).where(eq(brands.id, id));
@@ -274,11 +290,13 @@ function neonStore(url: string): Store {
     },
     async markListed(id) {
       await ensure();
-      await db.update(publications).set({ brandMentioned: true, outreachStatus: "Listed" }).where(eq(publications.id, id));
+      const r = await db.update(publications).set({ brandMentioned: true, outreachStatus: "Listed" }).where(eq(publications.id, id)).returning({ id: publications.id });
+      if (!r.length) throw new Error("Publication not found");
     },
     async setStatus(id, status) {
       await ensure();
-      await db.update(publications).set({ outreachStatus: status, articleAnatomy: dsql`jsonb_set(${publications.articleAnatomy}, '{statusChangedAt}', to_jsonb(now()::text))` }).where(eq(publications.id, id));
+      const r = await db.update(publications).set({ outreachStatus: status, articleAnatomy: dsql`jsonb_set(${publications.articleAnatomy}, '{statusChangedAt}', to_jsonb(now()::text))` }).where(eq(publications.id, id)).returning({ id: publications.id });
+      if (!r.length) throw new Error("Publication not found");
     },
     async saveAsset(id, persona, fields) {
       await ensure();

@@ -1,4 +1,6 @@
 import { after, NextResponse } from "next/server";
+import { safeWebhookUrl, sendEvent } from "@/lib/notify-server";
+import { priority, ROUTE_LABEL } from "@/lib/plain";
 import { z } from "zod";
 import { getStore } from "@/db/store";
 import { publicationFromUrl } from "@/lib/ingest";
@@ -13,6 +15,7 @@ const payload = z.object({
   brandName: z.string().trim().min(2).max(80),
   brandDomain: z.string().trim().min(3).max(120),
   trackedPrompt: z.string().trim().min(3).max(300).optional(),
+  callbackUrl: z.string().trim().url().max(500).optional(),
   aiEngines: z.array(z.string().trim().min(1)).max(10).optional(),
   citedGaps: z.array(z.object({ url: z.string().url(), competitorsCited: z.array(z.string()).max(20).optional(), citationShare: z.number().min(0).max(1).optional() })).min(1).max(100),
 });
@@ -83,7 +86,22 @@ export async function POST(req: Request) {
     items.push({ url: stub.articleUrl, existing: stub, buyerPrompt: p.trackedPrompt, engines: p.aiEngines, competitorsCited: g.competitorsCited, citationShare: g.citationShare });
   }
 
-  const run = () => ingestBatch(items, target, store, () => {}, { concurrency: 4, deadline: started + 270_000 });
+  if (p.callbackUrl && !safeWebhookUrl(p.callbackUrl)) return NextResponse.json({ error: "callbackUrl must be a public https URL" }, { status: 400 });
+  const run = async () => {
+    const r = await ingestBatch(items, target, store, () => {}, { concurrency: 4, deadline: started + 270_000 });
+    // Tell the caller (Branly) what was found, and notify the brand's own webhook.
+    const ids = new Set(items.map((i) => i.existing.id));
+    const { publications } = await store.getSnapshot();
+    const results = publications.filter((x) => ids.has(x.id)).map((x) => ({
+      publicationId: x.id, url: x.articleUrl, title: x.articleTitle, region: x.region, brandMentioned: x.brandMentioned,
+      plan: ROUTE_LABEL[x.routeType], priority: priority(x).label, priorityScore: priority(x).score,
+      contacts: x.contacts.filter((c) => !/^unresolved/i.test(c.fullName)).map((c) => ({ name: c.fullName, role: c.roleCategory, email: c.email, verification: c.verificationStatus, source: c.provenanceUrl })),
+    }));
+    const cb = p.callbackUrl && safeWebhookUrl(p.callbackUrl);
+    if (cb) await fetch(cb, { method: "POST", headers: { "Content-Type": "application/json", "User-Agent": "BranlyAI-Callback/1.0" }, body: JSON.stringify({ event: "analysis_complete", brandId: target.id, brandName: target.name, analysed: r.processed, pending: r.remaining.length, results }), signal: AbortSignal.timeout(8_000), redirect: "error" }).catch(() => {});
+    await sendEvent(target, "batch_done", { title: `${r.processed} article${r.processed === 1 ? "" : "s"} analysed from Branly`, text: `${target.name}: Branly sync finished.`, fields: { Analysed: String(r.processed), Pending: String(r.remaining.length) } });
+    return r;
+  };
   const base = { ok: true, brandId: target.id, brandName: target.name, brandCreated: created, accepted: items.length, skippedExisting: skipped, publicationIds: items.map((i) => i.existing.id) };
   if (q.get("wait") === "1") {
     const r = await run();

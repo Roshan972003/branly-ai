@@ -23,7 +23,7 @@ export function PressKitView({ brand }: { brand: Brand }) {
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <h1 className="text-xl font-semibold tracking-tight">Brand Press Kit &amp; Proof Vault</h1>
-          <p className="mt-0.5 text-[13px] text-ink2">Verified proof points for {brand.name}. Copy any line straight into a pitch.</p>
+          <p className="mt-0.5 text-[13px] text-ink2">Proof points for {brand.name}. Researched from public sources, so check prices and claims are current before you send.</p>
         </div>
         <CopyButton text={all} label="Copy all proof points" />
       </div>

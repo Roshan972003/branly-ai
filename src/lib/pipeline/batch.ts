@@ -34,7 +34,8 @@ export async function ingestBatch(
         if (existing && !opts.force && !it.existing) { emit("cached", { message: "Already analysed, 0 tokens used" }); done(); continue; }
         await ingestUrl(it.url, brand, store, emit, existing, { cache, meta: it });
       } catch (e) {
-        emit("error", { message: (e as Error).message });
+        const cause = (e as { cause?: { message?: string } }).cause?.message;
+        emit("error", { message: `${(e as Error).message.slice(0, 160)}${cause ? ` | ${cause}` : ""}` });
       }
       done();
     }

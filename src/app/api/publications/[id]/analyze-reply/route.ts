@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { sendEvent } from "@/lib/notify-server";
 import { z } from "zod";
 import { getStore } from "@/db/store";
 import { heuristicReply, INTENT_STATUS } from "@/lib/reply";
@@ -69,5 +70,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     followUpDay4Subject: subj(4), followUpDay4Body: thread.updatedFollowUp1,
     followUpDay9Subject: subj(9), followUpDay9Body: thread.updatedFollowUp2,
   });
+  after(() => sendEvent(brand, "reply", { title: `Reply from ${pub.name}: ${thread.intent}`, text: thread.summary, fields: { "Win probability": `${thread.winProbability}%`, "Next move": thread.recommendedMove, Status: status }, url: pub.articleUrl }));
   return NextResponse.json({ thread, status, route });
 }

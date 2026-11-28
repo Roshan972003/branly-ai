@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Compass, Download, FileText, Keyboard, MoreHorizontal, Pencil, Plus, Presentation, Search, Code2, Upload } from "lucide-react";
+import { Check, ChevronDown, Compass, Download, Plug, FileText, Keyboard, MoreHorizontal, Pencil, Plus, Presentation, Search, Code2, Upload } from "lucide-react";
 import type { Brand, PersonaMode } from "@/lib/types";
 import { Button } from "./ui";
 import { ThemeToggle } from "./ThemeToggle";
 import { ModeSwitch } from "./ModeSwitch";
 
-type MenuItem = { label: string; hint: string; icon: React.ReactNode; run?: () => void; href?: string };
+type MenuItem = { label: string; hint: string; icon: React.ReactNode; run?: () => void; href?: string; newTab?: boolean };
 
 /** A small dropdown used for "Add articles" and "More". */
 function Menu({ label, icon, items, primary, iconOnly }: { label: string; icon: React.ReactNode; items: MenuItem[]; primary?: boolean; iconOnly?: boolean }) {
@@ -35,7 +35,7 @@ function Menu({ label, icon, items, primary, iconOnly }: { label: string; icon: 
           {items.map((it) => {
             const body = (<><span className="mt-0.5 text-ink2">{it.icon}</span><span><span className="block text-[13px] font-medium">{it.label}</span><span className="block text-[11px] text-ink2">{it.hint}</span></span></>);
             return it.href ? (
-              <a key={it.label} role="menuitem" href={it.href} download className={row} onClick={() => setOpen(false)}>{body}</a>
+              <a key={it.label} role="menuitem" href={it.href} {...(it.newTab ? { target: "_blank", rel: "noreferrer" } : { download: true })} className={row} onClick={() => setOpen(false)}>{body}</a>
             ) : (
               <button key={it.label} role="menuitem" className={row} onClick={() => { setOpen(false); it.run?.(); }}>{body}</button>
             );
@@ -47,8 +47,11 @@ function Menu({ label, icon, items, primary, iconOnly }: { label: string; icon: 
 }
 
 export function TopBar({
-  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onApi, onDiscover, playbookHref, csvHref, mailHref, onShortcuts, onPalette, onPresent,
+  brands, brand, persona, onPersona, onSwitch, onBrand, onAddBrand, onIngest, onApi, onDiscover, playbookHref, csvHref, mailHref, onShortcuts, onPalette, onPresent, full, onFull, onIntegrations,
 }: {
+  onIntegrations: () => void;
+  full: boolean;
+  onFull: (f: boolean) => void;
   csvHref: string;
   mailHref: string;
   onShortcuts: () => void;
@@ -163,13 +166,20 @@ export function TopBar({
             iconOnly
             icon={<MoreHorizontal className="size-4" />}
             items={[
-              { label: agency ? "Download campaign playbook" : "Download PR playbook", hint: "A plan you can hand to anyone", icon: <FileText className="size-3.5" />, href: playbookHref },
+              { label: agency ? "Open campaign playbook" : "Open PR playbook", hint: "Opens in your browser. Print or save as PDF.", icon: <FileText className="size-3.5" />, href: playbookHref, newTab: true },
+              { label: "Download playbook (Markdown)", hint: "Plain text for Notion, Docs or GitHub", icon: <Download className="size-3.5" />, href: `${playbookHref}&format=md` },
               { label: "Download spreadsheet (CSV)", hint: "Every article and contact", icon: <Download className="size-3.5" />, href: csvHref },
               { label: "Download mail-merge CSV", hint: "Public emails only", icon: <Download className="size-3.5" />, href: mailHref },
+              { label: "Integrations", hint: "Slack, calendar, Branly, AI engines", icon: <Plug className="size-3.5" />, run: onIntegrations },
               ...(agency ? [{ label: "API & Branly webhook", hint: "Connect Branly's tracker", icon: <Code2 className="size-3.5" />, run: onApi }] : []),
               { label: "Keyboard shortcuts", hint: "Press ? any time", icon: <Keyboard className="size-3.5" />, run: onShortcuts },
             ]}
           />
+          <div role="group" aria-label="Detail level" className="hidden rounded-lg border border-hairline bg-surface p-0.5 lg:inline-flex">
+            {([["Easy", false, "Fewer screens, plain words"], ["Full", true, "Every dashboard and tool"]] as const).map(([label, v, tip]) => (
+              <button key={label} onClick={() => onFull(v)} aria-pressed={full === v} title={tip} className={`rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none ${full === v ? "bg-raised text-ink shadow-[0_1px_2px_rgba(0,0,0,0.25)]" : "text-ink2 hover:text-ink"}`}>{label}</button>
+            ))}
+          </div>
           <ThemeToggle />
         </div>
       </div>

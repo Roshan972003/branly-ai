@@ -95,8 +95,8 @@ export function publicationFromUrl(rawUrl: string, brand: Brand): Publication | 
   return pub;
 }
 
-const PERSON = String.raw`[A-Z][\p{L}'’.-]+(?:\s+[A-Z][\p{L}'’.-]+){1,3}`;
-const BY = new RegExp(String.raw`(?:^|\n)[\s*_#>-]*(?:By|BY|Written by|Words by|Text by|Author:?)\s+\[?(${PERSON})((?:\s*(?:,|&|and)\s+\[?${PERSON})*)`, "gu");
+const PERSON = String.raw`[A-Z][\p{L}'’.-]+(?:[ \t]+[A-Z][\p{L}'’.-]+){1,3}`;
+const BY = new RegExp(String.raw`(?:^|\n)[\s*_#>-]*(?:By|BY|Written by|Words by|Text by|Author:?)\s+\[?(${PERSON})((?:[ \t]*(?:,|&|and)[ \t]+\[?${PERSON})*)`, "gu");
 const EDITED = new RegExp(String.raw`(?:^|\n)[\s*_#>-]*(?:Edited by|Editor:?|Reviewed by)\s+\[?(${PERSON})`, "u");
 const NOT_A_PERSON = /^(staff|admin|team|editor|editorial|desk|contributor|guest|sponsored|brand|press|news)\b|\d/i;
 

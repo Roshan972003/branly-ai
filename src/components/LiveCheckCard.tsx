@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, Plus, Zap } from "lucide-react";
 import type { Brand } from "@/lib/types";
 import { ingestAll } from "@/lib/client-ingest";
@@ -21,12 +21,19 @@ export function LiveCheckCard({ brand, onRefresh }: { brand: Brand; onRefresh: (
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [engine, setEngine] = useState<"gemini" | "perplexity">("gemini");
+  const [hasPerp, setHasPerp] = useState(false);
+  useEffect(() => {
+    let live = true;
+    fetch("/api/integrations/status").then((r) => r.json()).then((s: { perplexity?: boolean }) => live && setHasPerp(!!s.perplexity)).catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   const run = async () => {
     setBusy(true);
     setErr(null);
     try {
-      const res = await fetch(`/api/brands/${brand.id}/ai-check`, { method: "POST" });
+      const res = await fetch(`/api/brands/${brand.id}/ai-check?engine=${engine}`, { method: "POST" });
       const data = (await res.json().catch(() => null)) as { ok: boolean; error?: string } | null;
       if (!data?.ok) throw new Error(data?.error ?? (res.status === 504 ? "The AI took too long. Try again." : `Check failed (${res.status})`));
       await onRefresh();
@@ -56,11 +63,18 @@ export function LiveCheckCard({ brand, onRefresh }: { brand: Brand; onRefresh: (
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-[11px] font-semibold uppercase tracking-wider text-ink2">Ask AI right now</h2>
-          <p className="mt-0.5 text-[12px] text-ink2">One real answer from Gemini with Google Search. A single sample, not a full study.</p>
+          <p className="mt-0.5 text-[12px] text-ink2">One real answer from {live?.engine ?? "Gemini with Google Search"}. A single sample, not a full study.</p>
         </div>
+        <div className="flex items-center gap-2">
+        {hasPerp && (
+          <select aria-label="AI engine" value={engine} onChange={(e) => setEngine(e.target.value as "gemini" | "perplexity")} className="h-7 rounded-lg border border-hairline bg-surface px-2 text-xs">
+            <option value="gemini">Gemini</option><option value="perplexity">Perplexity</option>
+          </select>
+        )}
         <Button variant="primary" size="sm" onClick={run} disabled={busy}>
           {busy ? <><Loader2 className="size-3.5 animate-spin" />Asking…</> : <><Zap className="size-3.5" />{live ? "Run again" : "Run live check"}</>}
         </Button>
+        </div>
       </div>
       {err && <p role="alert" className="mt-2 text-xs text-red-600">{err}</p>}
       {live && (

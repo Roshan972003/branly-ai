@@ -21,6 +21,12 @@ export async function ingestUrl(rawUrl: string, brand: Brand, store: Store, emit
   if (!pub) throw new Error("Not a valid http(s) URL");
 
   if (existing) Object.assign(pub, { id: existing.id, articleUrl: existing.articleUrl, createdAt: existing.createdAt, outreachStatus: existing.outreachStatus, replyThreads: existing.replyThreads ?? [] });
+  if (existing) {
+    // The stub's contacts and drafts were built for a throwaway id. Point them at the row being replaced,
+    // or saving them (for example when the site blocks scraping) breaks the foreign keys.
+    pub.contacts = pub.contacts.map((c, i) => ({ ...c, id: `${pub.id}_c${i + 1}`, publicationId: pub.id }));
+    for (const k of PERSONAS) { const a = pub.assets[k]; if (a) pub.assets[k] = { ...a, id: `${pub.id}_${k}`, publicationId: pub.id }; }
+  }
 
   const citation = extra.meta && (extra.meta.buyerPrompt || extra.meta.engines?.length || extra.meta.competitorsCited?.length || extra.meta.citationShare !== undefined)
     ? { prompt: extra.meta.buyerPrompt, engines: extra.meta.engines, competitors: extra.meta.competitorsCited, share: extra.meta.citationShare }
@@ -38,6 +44,7 @@ export async function ingestUrl(rawUrl: string, brand: Brand, store: Store, emit
     emit("saved", { warnings: [`${new URL(pub.articleUrl).hostname}: page could not be read (${(e as Error).message}). Saved with template drafts; re-run live analysis later.`] });
     return;
   }
+  if (/^https?:\/\//i.test(scrape.title.trim()) || /adsrvr|doubleclick|googleadservices/i.test(pub.articleUrl)) throw new Error("Not an article page (no readable title)");
   Object.assign(pub, {
     region: scrape.region,
     articleTitle: scrape.title || pub.articleTitle,

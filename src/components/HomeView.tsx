@@ -9,9 +9,14 @@ import { QueueCard } from "./ActionQueue";
 import type { View } from "./Rail";
 import type { Stage } from "./drawer/GmailButton";
 import { Button } from "./ui";
+import { KpiStrip } from "./KpiStrip";
+import { ShareBars } from "./ShareBars";
+import { PipelineFunnel } from "./PipelineFunnel";
+import { LiveCheckCard } from "./LiveCheckCard";
+import { Capabilities, type CapActions } from "./Capabilities";
 
 /** The simple front page: where you stand, what to do next, and a four-step checklist. */
-export function HomeView({ brand, pubs, persona, onOpen, onView, onSent, onAdd, onDemo }: { brand: Brand; pubs: Publication[]; persona: PersonaMode; onOpen: (id: string) => void; onView: (v: View) => void; onSent: (id: string, stage: Stage, how: "gmail" | "fallback") => void; onAdd: () => void; onDemo: () => void }) {
+export function HomeView({ brand, pubs, persona, onOpen, onView, onSent, onAdd, onDemo, full, onRefresh, caps }: { full: boolean; onRefresh: () => Promise<void>; caps: CapActions; brand: Brand; pubs: Publication[]; persona: PersonaMode; onOpen: (id: string) => void; onView: (v: View) => void; onSent: (id: string, stage: Stage, how: "gmail" | "fallback") => void; onAdd: () => void; onDemo: () => void }) {
   const n = pubs.length;
   const missing = pubs.filter((p) => !p.brandMentioned).length;
   const named = pubs.filter((p) => p.contacts.some((c) => !/^unresolved/i.test(c.fullName))).length;
@@ -29,7 +34,7 @@ export function HomeView({ brand, pubs, persona, onOpen, onView, onSent, onAdd, 
   const current = steps.findIndex((s) => !s.done);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className={cn("mx-auto space-y-6", full ? "max-w-5xl" : "max-w-3xl")}>
       <header>
         <p className="text-[13px] text-ink2">{persona === "branly_agency" ? `Working for ${brand.name}` : "Your brand"}</p>
         {n === 0 ? (
@@ -38,7 +43,7 @@ export function HomeView({ brand, pubs, persona, onOpen, onView, onSent, onAdd, 
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">{brand.name} is missing from <span className="num tabular-nums text-amber-600">{missing}</span> of {n} articles AI cites.</h1>
         )}
         <p className="mt-2 max-w-2xl text-[14px] leading-relaxed text-ink2">AI assistants recommend products using a few &quot;best of&quot; articles. This tool finds those articles, finds who to email, and writes the pitch.</p>
-        <Button size="sm" className="mt-3" onClick={onDemo}>▶ Watch the 60-second demo</Button>
+        <Button size="sm" className="mt-3" onClick={onDemo}>▶ Watch the guided demo</Button>
       </header>
 
       <section aria-label="Next step">
@@ -81,6 +86,17 @@ export function HomeView({ brand, pubs, persona, onOpen, onView, onSent, onAdd, 
       {n > 0 && brand.visibility && missing > 0 && (
         <p className="text-[12px] text-ink2">If every missing article listed {brand.name}, that could mean roughly <b className="num tabular-nums text-ink">{clicks.toLocaleString("en-IN")}</b> extra shopper clicks a month (an estimate from demo inputs).</p>
       )}
+      {full && n > 0 && (
+        <>
+          <KpiStrip brand={brand} pubs={pubs} persona={persona} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <ShareBars brand={brand} />
+            <LiveCheckCard brand={brand} onRefresh={onRefresh} />
+          </div>
+          <PipelineFunnel pubs={pubs} />
+        </>
+      )}
+      {full && <Capabilities a={caps} />}
     </div>
   );
 }

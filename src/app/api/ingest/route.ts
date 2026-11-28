@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { z } from "zod";
+import { sendEvent } from "@/lib/notify-server";
 import { getStore } from "@/db/store";
 import { ingestBatch } from "@/lib/pipeline/batch";
 
@@ -39,8 +41,11 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (o: object) => controller.enqueue(enc.encode(JSON.stringify(o) + "\n"));
       try {
-        const { remaining } = await ingestBatch(batch, brand, store, send, { concurrency: 4, deadline: started + 45_000, force: parsed.data.force, known });
+        let saved = 0, failed = 0;
+        const counting = (o: object) => { const e = o as { step?: string; url?: string }; if (e.url && e.step === "saved") saved++; if (e.url && e.step === "error") failed++; send(o); };
+        const { remaining } = await ingestBatch(batch, brand, store, counting, { concurrency: 4, deadline: started + 45_000, force: parsed.data.force, known });
         send({ done: true, remaining });
+        if (saved) after(() => sendEvent(brand, "batch_done", { title: `${saved} article${saved > 1 ? "s" : ""} analysed`, text: `${brand.name}: ${saved} saved${failed ? `, ${failed} failed` : ""}.`, fields: { Saved: String(saved), Failed: String(failed) } }));
       } catch (e) {
         send({ done: true, remaining: [], fatal: (e as Error).message });
       } finally {

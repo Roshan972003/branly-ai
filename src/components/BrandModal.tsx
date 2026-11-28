@@ -54,7 +54,7 @@ export function BrandForm({ brand, onClose, onSave, onReset, isNew }: { brand: B
       </div>
       <Field label="Category"><input className={inputCls} value={category} onChange={(e) => setCategory(e.target.value)} /></Field>
       <Field label="Competitors" hint="Comma separated"><input className={inputCls} value={competitors} onChange={(e) => setCompetitors(e.target.value)} /></Field>
-      <Field label="Proof points" hint="One per line. Used to build blurbs, so keep each one factual and checkable.">
+      <Field label="Proof points" hint="One per line. Used to build blurbs, so keep each one factual and checkable. Proof points researched by AI come from public sources and can be out of date: check them before sending.">
         <textarea className={`${inputCls} min-h-[110px]`} value={props} onChange={(e) => setProps(e.target.value)} />
       </Field>
       <Field label="Branly voice guide" hint="Style brief for Regenerate Angle when a Gemini key is configured. Template drafts use the proof points above.">

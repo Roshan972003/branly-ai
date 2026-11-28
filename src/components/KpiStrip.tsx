@@ -44,7 +44,7 @@ export function KpiStrip({ brand, pubs, persona }: { brand: Brand; pubs: Publica
     const deals = pubs.filter((p) => p.routeType === "Affiliate Program" || p.routeType === "Sponsored Placement").length;
     const up = lift(brand, pubs, missing);
     return (
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div role="group" aria-label="Key numbers" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card label={`Publications Missing ${brand.name.split(" ")[0]}`} foot="Direct PR and listicle opportunities">
           <Num>{missing}</Num> <span className="text-sm text-ink2">of {total} cited articles</span>
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-black/[0.06]"><div className="h-full rounded-full bg-amber-500" style={{ width: `${total ? (missing / total) * 100 : 0}%` }} /></div>
@@ -63,7 +63,7 @@ export function KpiStrip({ brand, pubs, persona }: { brand: Brand; pubs: Publica
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <div role="group" aria-label="Key numbers" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Card
         label="AI Citation Gap"
         foot={

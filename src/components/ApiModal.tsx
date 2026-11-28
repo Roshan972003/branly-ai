@@ -21,6 +21,7 @@ export function ApiModal({ brand, pubs, onClose }: { brand: Brand; pubs: Publica
     brandDomain: brand.domain,
     trackedPrompt: brand.visibility?.question ?? `Best ${brand.category.toLowerCase()} in India`,
     aiEngines: ["ChatGPT", "Gemini", "Perplexity"],
+    callbackUrl: "https://your-system.example.com/branly-results",
     citedGaps: [
       ...pubs.filter((p) => !p.brandMentioned).slice(0, 2).map((p) => ({ url: p.articleUrl, competitorsCited: p.competitorsMentioned.slice(0, 3), citationShare: 0.42 })),
     ],
@@ -57,6 +58,7 @@ export function ApiModal({ brand, pubs, onClose }: { brand: Brand; pubs: Publica
         <ul className="list-disc space-y-0.5 pl-5 text-[12px] text-ink2">
           <li>Brand is matched by <code>brandDomain</code>; if it is new, it is researched and created.</li>
           <li>Each <code>citedGaps[].url</code> becomes a publication (up to 100 per call). URLs already tracked are skipped.</li>
+          <li><code>callbackUrl</code> is optional. When analysis finishes, the results (plan, priority, contacts with sources) are POSTed there. OpenAPI spec: <a className="text-brand underline" href="/api/openapi.json" target="_blank" rel="noreferrer">/api/openapi.json</a>.</li>
           <li>Default response is <b>202</b>: template drafts exist at once; contacts, route and pitches finish in the background.</li>
         </ul>
         <div className="flex items-center gap-2">

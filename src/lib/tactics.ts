@@ -64,10 +64,10 @@ export function tableRow(brand: Brand, p: P): { header: string; row: string; htm
   const props = brand.valueProps;
   const priceM = props.join(" ").match(/₹\s?\d[\d,]*(?:\s?[–-]\s?₹?\d[\d,]*)?|\$\s?\d[\d,.]*/);
   const ratingM = props.join(" ").match(/\d(?:\.\d)?\s?★(?:\+)?/);
-  const heroFull = (props[0] ?? "").replace(/\s*\([^)]*\)/g, "").replace(/\.$/, "");
+  const heroFull = ((props.find((v) => !/[₹$]/.test(v) && v.length > 15) ?? props[0]) ?? "").replace(/\s*\([^)]*\)/g, "").replace(/\.$/, "");
   const hero = heroFull.length > 80 ? `${heroFull.slice(0, 80).replace(/\s+\S*$/, "")}…` : heroFull;
   const best = fanOut(p).find((x) => x !== "Best Overall") ?? "Everyday use";
-  const cells = [brand.name, hero, priceM?.[0].replace(/\s/g, "") ?? "See site", ratingM?.[0].replace(/\s/g, "") ?? "n/a", best.replace(/^Under/, "Budget under")];
+  const cells = [brand.name, hero, priceM?.[0].replace(/\s/g, "").replace(/[,.]+$/, "") ?? "See site", ratingM?.[0].replace(/\s/g, "") ?? "n/a", best.replace(/^Under/, "Budget under")];
   const header = "| Brand | Hero Spec | Price | Rating | Best For |";
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   return { header, row: `| ${cells.join(" | ")} |`, html: `<tr>${cells.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>` };

@@ -72,6 +72,14 @@ export interface Visibility {
   shares: { name: string; pct: number; rank?: number; sentiment?: number }[];
 }
 
+export const INTEGRATION_EVENTS = ["listed", "reply", "batch_done"] as const;
+export interface Integrations {
+  /** HTTPS endpoint that receives event notifications (Slack-compatible, Microsoft Teams, Zapier, Make, n8n or any webhook). */
+  webhookUrl?: string;
+  format?: "slack" | "json";
+  events?: (typeof INTEGRATION_EVENTS)[number][];
+}
+
 export interface Brand {
   id: string;
   name: string;
@@ -81,6 +89,7 @@ export interface Brand {
   valueProps: string[];
   voiceGuide: string;
   visibility?: Visibility | null;
+  integrations?: Integrations | null;
   createdAt: string;
 }
 

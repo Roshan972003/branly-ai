@@ -127,3 +127,9 @@ button, a, input, select, textarea, [role="button"] {
 @media (prefers-reduced-motion: reduce) {
   .anim-slide, .anim-fade, .anim-pop { animation: none; }
 }
+
+@media print {
+  nav, header[class*="sticky"], [role="dialog"], .no-print { display: none !important; }
+  body { background: #fff !important; background-image: none !important; color: #000; }
+  main { max-width: none !important; padding: 0 !important; }
+}

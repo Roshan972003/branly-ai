@@ -9,6 +9,7 @@ import {
   type ArticleAnatomy,
   type Visibility,
   type ReplyThread,
+  type Integrations,
 } from "@/lib/types";
 
 export const brands = pgTable("brands", {
@@ -20,6 +21,7 @@ export const brands = pgTable("brands", {
   valueProps: jsonb("value_props").$type<string[]>().notNull().default([]),
   voiceGuide: text("voice_guide").notNull().default(""),
   visibility: jsonb("visibility").$type<Visibility | null>(),
+  integrations: jsonb("integrations").$type<Integrations | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

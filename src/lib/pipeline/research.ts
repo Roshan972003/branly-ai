@@ -21,6 +21,7 @@ Never invent facts or prices.`;
 
 const urlPrompt = (name: string) => `Run exactly ONE Google search for: "best ${name} alternatives and competitors India 2026 buying guide". Do not search again. From that one result page, reply with ONLY a JSON array of up to 8 article URLs (listicles, comparisons or buying guides) exactly as shown in the results. No prose. Never invent a URL.`;
 
+const JUNK = /(^|\.)(growjo|owler|craft|semrush|similarweb|zoominfo|crunchbase|tracxn|cbinsights|glassdoor|ambitionbox|merchantdata|bouncewatch|distillintelligence|leadiq|rocketreach|tofler|zaubacorp|adsrvr|doubleclick|googleadservices|croma|reliancedigital|tatacliq|vijaysales)\./i;
 const SKIP = /(^|\.)(youtube\.com|youtu\.be|facebook\.com|instagram\.com|twitter\.com|x\.com|tiktok\.com|pinterest\.[a-z.]+|linkedin\.com|reddit\.com|quora\.com|wikipedia\.org|amazon\.[a-z.]+|flipkart\.com|myntra\.com|nykaa\.com|ajio\.com)$/i;
 
 const bareDomain = (d: string) => d.toLowerCase().trim().replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
@@ -88,7 +89,7 @@ export async function cleanUrls(urls: string[], ownDomain: string): Promise<stri
   const out: string[] = [];
   for (const r of resolved) {
     const n = r && normalizeUrl(r);
-    if (!n || seen.has(n) || host(n) === own || SKIP.test(host(n)) || /\.pdf(\?|$)/i.test(n) || new URL(n).pathname.length < 2) continue;
+    if (!n || seen.has(n) || host(n) === own || SKIP.test(host(n)) || JUNK.test(host(n)) || /\.pdf(\?|$)/i.test(n) || new URL(n).pathname.length < 2) continue;
     seen.add(n);
     out.push(n);
   }
