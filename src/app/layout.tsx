@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 // Runs before first paint so the saved theme never flashes.
-const THEME_SCRIPT = `try{var t=localStorage.getItem("branly-theme"),d=document.documentElement;d.dataset.theme=t==="light"?"light":"dark";if(t==="aurora")d.dataset.bg="aurora"}catch(e){document.documentElement.dataset.theme="dark"}`;
+const THEME_SCRIPT = `try{var t=localStorage.getItem("branly-theme"),d=document.documentElement;d.dataset.theme=t==="light"?"light":"dark";if(!t||t==="aurora")d.dataset.bg="aurora"}catch(e){document.documentElement.dataset.theme="dark";document.documentElement.dataset.bg="aurora"}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
