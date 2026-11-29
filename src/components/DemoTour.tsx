@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, List, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { englishVoices, speak } from "@/lib/speech";
 
 export interface DemoCta { label: string; run: () => void }
 export interface DemoStep {
@@ -29,6 +30,8 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
   const [narrate, setNarrate] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [chapters, setChapters] = useState(false);
+  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [voiceName, setVoiceName] = useState("");
   const [rect, setRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
   const step = steps[i];
   const last = i === steps.length - 1;
@@ -69,16 +72,21 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
     return () => { clearTimeout(pending); if (timer) clearInterval(timer); };
   }, [step, started]);
 
-  // Narration: speak the caption, and advance when it ends.
+  // Voices load late in most browsers.
+  useEffect(() => {
+    if (!canSpeak) return;
+    const load = () => setVoices(englishVoices());
+    const t = setTimeout(load, 0);
+    window.speechSynthesis.addEventListener("voiceschanged", load);
+    return () => { clearTimeout(t); window.speechSynthesis.removeEventListener("voiceschanged", load); };
+  }, [canSpeak]);
+
+  // Narration: speak the caption sentence by sentence, and advance when it ends.
   useEffect(() => {
     if (!started || !narrate || !canSpeak) return;
-    window.speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(`${step.title}. ${step.text}`);
-    u.rate = 0.95 * speed;
-    u.onend = () => { if (playing && !last) setTimeout(() => go(i + 1), 500); };
-    window.speechSynthesis.speak(u);
-    return () => window.speechSynthesis.cancel();
-  }, [i, narrate, started, speed, playing, last, go, step, canSpeak]);
+    const voice = voices.find((v) => v.name === voiceName) ?? voices[0] ?? null;
+    return speak(`${step.title}. ${step.text}`, { voice, rate: speed, onEnd: () => { if (playing && !last) setTimeout(() => go(i + 1), 600); } });
+  }, [i, narrate, started, speed, playing, last, go, step, canSpeak, voices, voiceName]);
 
   // Timed advance when not narrating.
   useEffect(() => {
@@ -150,6 +158,7 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
           </div>
           <button onClick={() => setChapters((c) => !c)} aria-label="Chapters" aria-expanded={chapters} title="Jump to a step" className="grid size-8 place-items-center rounded-lg border border-hairline hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"><List className="size-4" /></button>
           <button onClick={() => setSpeed((s) => SPEEDS[(SPEEDS.indexOf(s) + 1) % SPEEDS.length])} aria-label={`Speed ${speed}x`} title="Change speed" className="num h-8 rounded-lg border border-hairline px-2 text-[12px] tabular-nums hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">{speed}×</button>
+          {canSpeak && narrate && voices.length > 1 && <select value={voiceName || voices[0].name} onChange={(e) => setVoiceName(e.target.value)} aria-label="Narrator voice" title="Narrator voice" className="h-8 max-w-28 rounded-lg border border-hairline bg-surface px-1.5 text-[11px] focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">{voices.slice(0, 8).map((v) => <option key={v.name} value={v.name}>{v.name.replace(/^(Microsoft|Google)\s+/, "").replace(/\s*\(.*\)/, "")}</option>)}</select>}
           {canSpeak && <button onClick={() => setNarrate((n) => !n)} aria-label={narrate ? "Turn voice off" : "Turn voice on"} aria-pressed={narrate} title="Voice narration" className="grid size-8 place-items-center rounded-lg border border-hairline hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">{narrate ? <Volume2 className="size-4 text-brand" /> : <VolumeX className="size-4" />}</button>}
           <button onClick={() => go(i - 1)} disabled={i === 0} aria-label="Previous step" className="grid size-8 place-items-center rounded-lg border border-hairline hover:bg-tint disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none"><ChevronLeft className="size-4" /></button>
           <button onClick={() => setPlaying((p) => !p)} aria-label={playing ? "Pause" : "Play"} className="grid size-8 place-items-center rounded-lg border border-hairline hover:bg-tint focus-visible:ring-2 focus-visible:ring-brand focus-visible:outline-none">{playing ? <Pause className="size-4" /> : <Play className="size-4" />}</button>
