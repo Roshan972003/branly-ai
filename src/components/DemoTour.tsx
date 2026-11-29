@@ -29,7 +29,7 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
   const [narrate, setNarrate] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [chapters, setChapters] = useState(false);
-  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [rect, setRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
   const step = steps[i];
   const last = i === steps.length - 1;
   const token = useRef(0);
@@ -46,8 +46,25 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
       await step.run();
       if (token.current !== mine) return;
       const find = () => (step.target ? document.querySelector<HTMLElement>(step.target) : null);
-      setTimeout(() => { const el = find(); if (el) { el.scrollIntoView({ block: "center", behavior: "smooth" }); setRect(el.getBoundingClientRect()); } else setRect(null); }, 500);
-      timer = setInterval(() => { const el = find(); setRect(el ? el.getBoundingClientRect() : null); }, 300);
+      // Keep the highlight inside the visible area and clear of the caption card; tall targets scroll to their top.
+      const measure = (el: HTMLElement | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const vh = window.innerHeight;
+        if (r.bottom < 0 || r.top > vh) return null;
+        const top = r.top < 64 && r.bottom - 64 >= 24 ? 64 : r.top;
+        const reserve = (document.querySelector('[aria-label="Demo"]')?.getBoundingClientRect().height ?? 190) + 40;
+        const bottom = r.bottom > vh - reserve && vh - reserve - top >= 24 ? vh - reserve : r.bottom;
+        return { top, left: r.left, width: r.width, height: Math.max(bottom - top, 8) };
+      };
+      setTimeout(() => {
+        const el = find();
+        // Put the target just under the header, in the clear area above the caption card. Fixed panels (drawer, chat) stay put.
+        const align = () => { const t = find(); if (t && !t.closest("aside, [role=dialog]")) window.scrollBy({ top: t.getBoundingClientRect().top - 90, behavior: "smooth" }); };
+        if (el) { align(); setTimeout(align, 900); } // again once late-loading content has settled
+        setRect(measure(el));
+      }, 500);
+      timer = setInterval(() => setRect(measure(find())), 300);
     }, 0);
     return () => { clearTimeout(pending); if (timer) clearInterval(timer); };
   }, [step, started]);
@@ -70,6 +87,8 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
     return () => clearTimeout(t);
   }, [i, playing, last, go, started, narrate, speed, step]);
 
+  // The caption sits at the bottom, unless the highlight is down there and the top is clear.
+  const atBottom = !!rect && typeof window !== "undefined" && rect.top + rect.height > window.innerHeight - 250 && rect.top > 300;
   const exit = useCallback(() => { if (canSpeak) window.speechSynthesis.cancel(); onExit(); }, [onExit, canSpeak]);
 
   useEffect(() => {
@@ -111,7 +130,7 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
       {rect && (
         <div aria-hidden className="pointer-events-none fixed z-[65] rounded-2xl border-2 border-brand transition-all duration-300" style={{ top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: "0 0 0 9999px rgba(0,0,0,0.45), 0 0 24px 2px var(--c-brand)" }} />
       )}
-      <div role="dialog" aria-label="Demo" className="anim-pop fixed bottom-6 left-1/2 z-[70] w-[min(600px,calc(100vw-24px))] -translate-x-1/2 rounded-2xl border border-hairline bg-surface p-4 shadow-2xl">
+      <div role="dialog" aria-label="Demo" className={`anim-pop fixed left-1/2 z-[70] w-[min(600px,calc(100vw-24px))] -translate-x-1/2 rounded-2xl border border-hairline bg-surface p-4 shadow-2xl ${atBottom ? "top-20" : "bottom-6"}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="num text-[10px] font-semibold uppercase tracking-wider text-brand">Demo · step {i + 1} of {steps.length}</p>

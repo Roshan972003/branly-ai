@@ -133,3 +133,34 @@ button, a, input, select, textarea, [role="button"] {
   body { background: #fff !important; background-image: none !important; color: #000; }
   main { max-width: none !important; padding: 0 !important; }
 }
+
+/* Aurora: dark theme with a moving gradient mesh and glass-style surfaces. */
+:root[data-bg="aurora"] {
+  --c-canvas: #0a0e26;
+  --c-surface: rgba(17, 22, 52, 0.74);
+  --c-raised: rgba(34, 42, 86, 0.82);
+  --c-tint: rgba(255, 255, 255, 0.08);
+  --c-hairline: rgba(255, 255, 255, 0.14);
+  --c-ink2: #b4bfd6;
+}
+:root[data-bg="aurora"] body {
+  background-color: #090c24;
+  background-image:
+    radial-gradient(1000px 700px at 6% 0%, rgba(99, 102, 241, 0.78), transparent 62%),
+    radial-gradient(900px 640px at 98% 6%, rgba(236, 72, 153, 0.52), transparent 62%),
+    radial-gradient(1100px 760px at 55% 104%, rgba(20, 184, 166, 0.56), transparent 62%),
+    radial-gradient(800px 560px at 0% 85%, rgba(56, 189, 248, 0.4), transparent 62%),
+    radial-gradient(700px 500px at 100% 70%, rgba(168, 85, 247, 0.38), transparent 62%);
+  background-size: 140% 140%, 140% 140%, 140% 140%, 140% 140%, 140% 140%;
+  background-attachment: fixed;
+  animation: aurora-drift 36s ease-in-out infinite alternate;
+}
+:root[data-bg="aurora"] .bg-surface { backdrop-filter: blur(16px) saturate(150%); -webkit-backdrop-filter: blur(16px) saturate(150%); }
+@keyframes aurora-drift {
+  0% { background-position: 0% 0%, 100% 0%, 50% 100%, 0% 80%, 100% 70%; }
+  100% { background-position: 30% 20%, 70% 25%, 40% 70%, 25% 50%, 70% 40%; }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-bg="aurora"] body { animation: none; } }
+:root[data-bg="aurora"] [role="dialog"].bg-surface,
+:root[data-bg="aurora"] [role="menu"].bg-surface,
+:root[data-bg="aurora"] aside.bg-surface { background-color: rgba(13, 17, 42, 0.95); }

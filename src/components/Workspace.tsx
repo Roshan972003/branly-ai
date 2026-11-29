@@ -378,7 +378,7 @@ export function Workspace({ initial }: { initial: Snapshot }) {
     ...brandPubs.map((p) => ({ id: `pub-${p.id}`, group: "Publication", label: `${p.name} · ${p.articleTitle.slice(0, 48)}`, run: () => { setSelectedId(p.id); setView((v) => (v === "studio" || v === "audit" ? v : v)); } })),
     ...viewsFor(persona).map((v) => ({ id: `v-${v.id}`, group: "Go to", label: v.label, run: () => setView(v.id) })),
     { id: "e-csv", group: "Export", label: "CSV", run: () => download(`/api/export?persona=${persona}&brandId=${brand.id}`) },
-    { id: "t-theme", group: "Theme", label: "Toggle Obsidian / Porcelain", run: toggleTheme },
+    { id: "t-theme", group: "Theme", label: "Switch theme (Obsidian, Porcelain, Aurora)", run: toggleTheme },
     { id: "a-brand", group: "Brand", label: "+ Add New Brand", run: () => setModal("newbrand") },
     { id: "a-present", group: "Open", label: "Present Mode", run: () => setPresent(true) },
     { id: "e-pb", group: "Export", label: "Open playbook (print or save as PDF)", run: () => window.open(`/api/playbook?persona=${persona}&brandId=${brand.id}`, "_blank") },
