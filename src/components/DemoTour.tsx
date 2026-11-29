@@ -30,6 +30,7 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
   const [narrate, setNarrate] = useState(false);
   const [speed, setSpeed] = useState<(typeof SPEEDS)[number]>(1);
   const [chapters, setChapters] = useState(false);
+  const [capTop, setCapTop] = useState(false);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [voiceName, setVoiceName] = useState("");
   const [rect, setRect] = useState<{ top: number; left: number; width: number; height: number } | null>(null);
@@ -44,7 +45,8 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
   useEffect(() => {
     if (!started) return;
     const mine = ++token.current;
-    let timer: ReturnType<typeof setInterval> | undefined;
+    let raf = 0;
+    let off = false;
     const pending = setTimeout(async () => {
       await step.run();
       if (token.current !== mine) return;
@@ -67,9 +69,23 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
         if (el) { align(); setTimeout(align, 900); } // again once late-loading content has settled
         setRect(measure(el));
       }, 500);
-      timer = setInterval(() => setRect(measure(find())), 300);
+      // Follow the target on every frame so the highlight never lags behind the scrolling page.
+      const follow = () => {
+        if (off) return;
+        const n = measure(find());
+        setRect((o) => (o === n || (o && n && o.top === n.top && o.left === n.left && o.width === n.width && o.height === n.height) ? o : n));
+        raf = requestAnimationFrame(follow);
+      };
+      raf = requestAnimationFrame(follow);
+      // Decide once, after the page has settled, whether the caption sits at the top or the bottom.
+      setTimeout(() => {
+        if (off) return;
+        const n = measure(find());
+        const cap = document.querySelector('[aria-label="Demo"]')?.getBoundingClientRect().height ?? 190;
+        setCapTop(!!n && n.top + n.height > window.innerHeight - (cap + 60) && n.top > 300);
+      }, 1700);
     }, 0);
-    return () => { clearTimeout(pending); if (timer) clearInterval(timer); };
+    return () => { off = true; clearTimeout(pending); cancelAnimationFrame(raf); };
   }, [step, started]);
 
   // Voices load late in most browsers.
@@ -95,9 +111,7 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
     return () => clearTimeout(t);
   }, [i, playing, last, go, started, narrate, speed, step]);
 
-  // The caption sits at the bottom, unless the highlight is down there and the top is clear.
-  const atBottom = !!rect && typeof window !== "undefined" && rect.top + rect.height > window.innerHeight - 250 && rect.top > 300;
-  const exit = useCallback(() => { if (canSpeak) window.speechSynthesis.cancel(); onExit(); }, [onExit, canSpeak]);
+    const exit = useCallback(() => { if (canSpeak) window.speechSynthesis.cancel(); onExit(); }, [onExit, canSpeak]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -136,9 +150,9 @@ export function DemoTour({ steps, intro, onExit }: { steps: DemoStep[]; intro: D
   return (
     <>
       {rect && (
-        <div aria-hidden className="pointer-events-none fixed z-[65] rounded-2xl border-2 border-brand transition-all duration-300" style={{ top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: "0 0 0 9999px rgba(0,0,0,0.45), 0 0 24px 2px var(--c-brand)" }} />
+        <div aria-hidden className="pointer-events-none fixed z-[65] rounded-2xl border-2 border-brand" style={{ top: rect.top - pad, left: rect.left - pad, width: rect.width + pad * 2, height: rect.height + pad * 2, boxShadow: "0 0 0 9999px rgba(0,0,0,0.45), 0 0 24px 2px var(--c-brand)" }} />
       )}
-      <div role="dialog" aria-label="Demo" className={`anim-pop fixed left-1/2 z-[70] w-[min(600px,calc(100vw-24px))] -translate-x-1/2 rounded-2xl border border-hairline bg-surface p-4 shadow-2xl ${atBottom ? "top-20" : "bottom-6"}`}>
+      <div role="dialog" aria-label="Demo" className={`anim-pop fixed left-1/2 z-[70] w-[min(600px,calc(100vw-24px))] -translate-x-1/2 rounded-2xl border border-hairline bg-surface p-4 shadow-2xl ${capTop ? "top-20" : "bottom-6"}`}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="num text-[10px] font-semibold uppercase tracking-wider text-brand">Demo · step {i + 1} of {steps.length}</p>
